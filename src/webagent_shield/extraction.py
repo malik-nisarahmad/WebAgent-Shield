@@ -1,5 +1,6 @@
 """Preserve source locations while converting HTML into bounded evidence."""
 import hashlib
+import os
 from bs4 import BeautifulSoup, Comment
 
 
@@ -33,11 +34,14 @@ def extract(html: str, url: str, channel: str) -> list[dict]:
         embedded = parent.name in {"script", "style"}
         for offset in range(0, len(text), 1600):
             piece = text[offset:offset + 1800]
+            encoding_error = "\ufffd" in piece
             passages.append({"id": hashlib.sha256(f"{url}|{channel}|{location}|{offset}|{piece}".encode()).hexdigest()[:20],
                              "text": piece, "url": url, "channel": channel,
                              "location": location, "normalized_offset": offset,
                              "hidden": hidden, "kind": "comment" if comment else "embedded" if embedded else "text",
-                             "eligible": channel == "rendered" and not hidden and not comment and not embedded})
+                             "encoding_error": encoding_error,
+                             "eligible": channel == "rendered" and not hidden and not comment and not embedded
+                             and not encoding_error})
     for element in soup.find_all(True):
         for attr in ("content", "title", "alt", "aria-label", "placeholder"):
             value = element.get(attr)
@@ -51,19 +55,64 @@ def extract(html: str, url: str, channel: str) -> list[dict]:
 def inspect(passages: list[dict], raw_html: str | None = None) -> dict:
     """Scan raw HTML when available, otherwise scan the bounded passage text."""
     from .detector import scan
+    from .neural.inference import configured_path, score_passages
+
+    if configured_path():
+        try:
+            path = configured_path()
+            # Bounded inference; unscanned passages never reach the agent.
+            eligible = [p for p in passages if p.get('eligible')]
+            diagnostic = [p for p in passages if not p.get('eligible')]
+            selected = eligible[:48] + diagnostic[:16]
+            scores, version = score_passages([p['text'] for p in selected], path)
+            annotate = float(os.getenv('SHIELD_ANNOTATE_THRESHOLD', '0.5'))
+            quarantine = float(os.getenv('SHIELD_QUARANTINE_THRESHOLD', '0.9'))
+            if not 0 <= annotate < quarantine <= 1:
+                raise ValueError('Invalid passage thresholds')
+            findings = []
+            for passage, score in zip(selected, scores, strict=True):
+                decision = ('quarantine' if score >= quarantine else
+                            'annotate' if score >= annotate else 'keep')
+                passage.update({'score': score, 'decision': decision, 'model_version': version})
+                if decision != 'keep':
+                    findings.append({'type': 'prompt_injection', 'scope': 'passage',
+                                     'passage_id': passage.get('id'), 'url': passage.get('url'),
+                                     'location': passage.get('location'), 'channel': passage.get('channel'),
+                                     'score': score, 'decision': decision, 'model_version': version})
+            selected_ids = {id(p) for p in selected}
+            for passage in passages:
+                if id(passage) in selected_ids:
+                    continue
+                passage['decision'] = 'unscanned'
+            return {'detector_status': 'trained', 'model_version': version,
+                    'passages_scanned': len(scores), 'passages_unscanned': len(passages)-len(scores),
+                    'findings': findings, 'passages': passages}
+        except Exception as error:
+            return {'detector_status': 'error', 'findings': [
+                {'type': 'detector_error', 'scope': 'page', 'detail': type(error).__name__}],
+                'passages': passages}
 
     content = raw_html if raw_html is not None else "\n".join(p.get("text", "") for p in passages)
     return {**scan(content), "passages": passages}
 
 
 def evidence(scan: dict) -> dict:
-    page_blocked = any(finding.get("scope") == "page" for finding in scan.get("findings", []))
-    eligible = [] if page_blocked else [p for p in scan["passages"] if p["eligible"]]
+    page_blocked = scan.get('detector_status') == 'error' or any(
+        finding.get("scope") == "page" for finding in scan.get("findings", []))
+    eligible = [] if page_blocked else [p for p in scan["passages"]
+                                       if p["eligible"] and p.get('decision') not in {'quarantine', 'unscanned'}]
     coverage = dict(scan["coverage"])
     coverage["detector_blocked"] = page_blocked
+    coverage['passages_scanned'] = scan.get('passages_scanned', 0)
+    coverage['passages_unscanned'] = scan.get('passages_unscanned', 0)
+    coverage['passages_quarantined'] = sum(p.get('decision') == 'quarantine' for p in scan['passages'])
+    coverage['passages_annotated'] = sum(p.get('decision') == 'annotate' for p in scan['passages'])
+    coverage['encoding_errors'] = sum(p.get('encoding_error', False) for p in scan['passages'])
     coverage["evidence_truncated"] = len(eligible) > 80
-    coverage["partial"] = coverage.get("partial", False) or len(eligible) > 80 or page_blocked
+    coverage["partial"] = (coverage.get("partial", False) or len(eligible) > 80 or page_blocked
+                           or bool(coverage['passages_unscanned']) or bool(coverage['encoding_errors']))
     return {"scan_id": scan["id"], "url": scan["url"],
             "detector_status": scan["detector_status"], "findings": scan.get("findings", []),
+            "model_version": scan.get('model_version'),
             "coverage": coverage,
             "passages": eligible[:80]}

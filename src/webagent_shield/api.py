@@ -10,6 +10,7 @@ app = FastAPI(title="WebAgent Shield", version="0.1.0")
 
 class Task(BaseModel):
     task: str = Field(min_length=1, max_length=4000)
+    min_sources: int = Field(default=1, ge=1, le=2)
 
 
 @app.get("/health")
@@ -20,7 +21,7 @@ def health():
 @app.post("/v1/agent-runs")
 async def create_run(request: Task):
     try:
-        return await run_agent(request.task)
+        return await run_agent(request.task, min_sources=request.min_sources)
     except ValueError as error:
         raise HTTPException(503, str(error)) from error
 

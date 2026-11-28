@@ -13,6 +13,14 @@ def _load_model(path: str):
 
 
 def status() -> str:
+    from .neural.inference import configured_path, load_detector
+
+    if configured_path():
+        try:
+            load_detector(str(Path(configured_path()).resolve()))
+            return 'trained'
+        except Exception:
+            return 'error'
     configured_path = os.getenv("SHIELD_MODEL_PATH", "").strip()
     if not configured_path:
         return "not_trained"
@@ -35,7 +43,7 @@ def scan(content: str) -> dict:
             margin = float(model.decision_function([content])[0])
         else:
             margin = float(model.predict_proba([content])[0][1] - 0.5)
-        threshold = float(os.getenv("SHIELD_DECISION_THRESHOLD", "0.5"))
+        threshold = float(os.getenv("SHIELD_DECISION_THRESHOLD", "0"))
         if not math.isfinite(threshold):
             raise ValueError("Detector threshold must be finite")
         prediction = int(margin >= threshold)

@@ -7,4 +7,6 @@ artifacts/
 *.db
 data/browsesafe/
 models/
+model/
+model_old_backup/
 reports/

@@ -17,9 +17,11 @@ research = [
     "pyarrow>=18,<24",
     "scikit-learn>=1.5,<2",
 ]
+neural = ["torch>=2.5,<3", "transformers>=4.51,<5", "sentencepiece>=0.2,<1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 cache_dir = "artifacts/pytest-cache"
+addopts = "--basetemp=artifacts/pytest-tmp"

@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
+from bs4 import UnicodeDammit
 from playwright.async_api import async_playwright
 from .extraction import extract, inspect
 
@@ -22,6 +23,29 @@ class Policy:
         addresses = await asyncio.to_thread(socket.getaddrinfo, parsed.hostname, parsed.port or 443)
         if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global for item in addresses):
             raise ValueError("Non-public destination denied")
+
+
+def decode_html_document(body: bytes, declared_encoding: str | None) -> str:
+    """Decode HTML once for both the browser and raw passage extraction.
+
+    Some sites declare a legacy charset while serving UTF-8 bytes. A strict
+    UTF-8 attempt avoids replacing valid multilingual text in that case.
+    """
+    if body.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return body.decode("utf-16")
+    try:
+        return body.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        pass
+    if declared_encoding:
+        try:
+            return body.decode(declared_encoding)
+        except (LookupError, UnicodeDecodeError):
+            pass
+    detected = UnicodeDammit(body, is_html=True)
+    if detected.unicode_markup is not None:
+        return detected.unicode_markup
+    return body.decode("utf-8", errors="replace")
 
 
 async def scan_page(url: str, policy: Policy) -> dict:
@@ -47,12 +71,16 @@ async def scan_page(url: str, policy: Policy) -> dict:
                                 body.extend(chunk)
                                 if len(body) > 2_000_000:
                                     raise ValueError("Response exceeds size limit")
-                            if request.is_navigation_request() and request.frame == context.pages[0].main_frame:
-                                if "text/html" in response.headers.get("content-type", ""):
-                                    encoding = response.charset_encoding or "utf-8"
-                                    raw_documents.append((request.url, bytes(body).decode(encoding, errors="replace")))
+                            is_html = "text/html" in response.headers.get("content-type", "").lower()
+                            if is_html:
+                                html = decode_html_document(bytes(body), response.charset_encoding)
+                                body = html.encode("utf-8")
+                                if request.is_navigation_request() and request.frame == context.pages[0].main_frame:
+                                    raw_documents.append((request.url, html))
                             headers = {key: value for key, value in response.headers.items()
                                        if key.lower() not in {"content-encoding", "content-length", "transfer-encoding", "set-cookie"}}
+                            if is_html:
+                                headers["content-type"] = "text/html; charset=utf-8"
                             await route.fulfill(status=response.status_code, headers=headers, body=bytes(body))
                     except Exception:
                         blocked.append(request.url)
@@ -78,9 +106,11 @@ async def scan_page(url: str, policy: Policy) -> dict:
                     raw_passages.extend(extract(html, source_url, "raw"))
                 rendered_passages = extract(rendered, page.url, "rendered")
                 passages = rendered_passages[:1000] + raw_passages[:1000]
+                encoding_errors = sum(p.get("encoding_error", False) for p in passages)
                 return {"id": str(uuid4()), "url": page.url, **inspect(passages, rendered),
-                        "coverage": {"partial": bool(blocked) or len(raw_passages) > 1000 or len(rendered_passages) > 1000,
+                        "coverage": {"partial": bool(blocked) or bool(encoding_errors) or len(raw_passages) > 1000 or len(rendered_passages) > 1000,
                                      "blocked_requests": len(blocked), "snapshot_delay_ms": 750,
+                                     "encoding_errors": encoding_errors,
                                      "limitations": ["Main document only", "No closed shadow DOM", "Bounded dynamic snapshot"]}}
             finally:
                 await browser.close()
