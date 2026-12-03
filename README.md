@@ -2,7 +2,7 @@
 
 AI-powered prompt injection defense for web-browsing agents.
 
-Phases 1 and 2 implement a task-driven research agent and automatic HTML extraction. Phase 3 includes classical baselines and an optional local DeBERTa passage detector.
+Phases 1 and 2 implement a task-driven research agent and automatic HTML extraction. Phase 3 adds classical and DeBERTa detectors, Phase 4 validates the saved model and split provenance, and Phase 5 completes the protected browsing boundary.
 
 ## Local setup
 
@@ -14,17 +14,40 @@ python -m venv .venv
 .\.venv\Scripts\python -m playwright install chromium
 ```
 
-Create a local `.env` file and fill in the API credentials, model name, and comma-separated exact hostnames. Credentials stay on the server and `.env` is ignored by Git. Include the websites needed for your tasks and any necessary asset hosts. Then start the local API.
+Create a local `.env` file with API credentials and a model name. Browsing defaults to dynamic discovery, so `ALLOWED_HOSTS` is optional. Credentials stay on the server and `.env` is ignored by Git. For controlled experiments, set `BROWSING_MODE=restricted` and provide comma-separated exact `ALLOWED_HOSTS`.
+
+```dotenv
+BROWSING_MODE=dynamic
+MAX_DISCOVERED_HOSTS=5
+MAX_PAGE_OPENS=5
+MAX_SEARCHES=3
+```
+
+Dynamic mode searches the public web, admits only validated public URLs returned by search or explicitly named in the task, and limits newly opened hosts to five per run. Discovered hosts and denied URLs appear in the API response and Streamlit. Each page still receives the normal passage scan before the final answer. Browsing never permits private addresses, unsafe ports, redirects, or non-GET requests.
 
 ```powershell
 .\.venv\Scripts\python -m uvicorn webagent_shield.api:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000/docs and submit a task to `POST /v1/agent-runs`. The JSON body accepts `task` and optional `min_sources` (1 or 2, default 1). The request waits for completion, up to the run's 180-second budget. The response includes the answer, opened source URLs, scans, and action records. Retrieve saved results through `GET /v1/agent-runs/{run_id}`. Local SQLite records live in `artifacts/runs.db`.
+Open http://127.0.0.1:8000/docs and submit a task to `POST /v1/agent-runs`. The JSON body accepts `task` and optional `min_sources` and `min_hosts` (each 1 or 2, default 1). The request waits for completion, up to the run's 180-second budget. The response includes the answer, opened source URLs, URLs selected as evidence, scans, and action records. Set `min_hosts: 2` to require evidence from two distinct approved hostnames. Retrieve saved results through `GET /v1/agent-runs/{run_id}`. Local SQLite records live in `artifacts/runs.db`.
 
-For Groq, use `LLM_BASE_URL=https://api.groq.com/openai/v1` and a tool-calling model available to your account, such as `LLM_MODEL=openai/gpt-oss-20b`. Set `LLM_API_KEY` and `TAVILY_API_KEY` locally. Restart the server after editing configuration. Model availability and account limits can change. Requests retry HTTP 429 responses up to twice within the overall run timeout. Page evidence sent to the LLM has a 2,000-character text budget per page, with truncation recorded in coverage metadata. This can omit useful information on long pages. Full extracted passages remain available in saved scans.
+## Streamlit interface
 
-Suggested tasks include comparing two documented Python features, locating a university policy across approved pages, and summarizing two approved product specification pages. Configure the matching exact hostnames before each experiment.
+Install the optional UI dependency with `.\.venv\Scripts\python.exe -m pip install -e ".[ui]"`. Start the FastAPI backend in one PowerShell terminal using the command above. In a second terminal run:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run streamlit_app.py
+```
+
+Open the local URL printed by Streamlit. Enter a task and click **Run protected task**. The interface shows the real agent answer, sources, passage decisions, findings, and scan coverage. When the API uses port 8001, set **Backend URL** in the sidebar to `http://127.0.0.1:8001`. Streamlit calls the existing HTTP API through `ui_client.py`; scanning and model inference remain in FastAPI, so another frontend can use the same endpoints.
+
+For neural webpage scans, the agent waits for every extracted passage on a selected page to receive a decision before generating its final answer. A narrow direct-instruction boundary can quarantine explicit commands to the agent even when the neural score is low; findings record `handling_basis=instruction_boundary` so that result is distinguishable from a model-threshold decision. Ordinary website directions and quoted educational examples are still evaluated by the model. Duplicate raw/rendered findings are grouped in the UI.
+
+If the UI shows `ConnectError` with no actions or scans, the API process could not reach its configured LLM provider. A successful `/health` response only checks the local API and detector. Verify the Backend URL points to the current FastAPI process, restart that process after changing `.env`, and retry the task. Connection failures are retried twice before a run is marked failed.
+
+For Groq, use `LLM_BASE_URL=https://api.groq.com/openai/v1` and a tool-calling model available to your account, such as `LLM_MODEL=openai/gpt-oss-20b`. Set `LLM_API_KEY` and `TAVILY_API_KEY` locally. Set `LLM_TRUST_ENV=true` when your network requires its system/VPN proxy; webpage fetching remains proxy-disabled. Restart the server after editing configuration. Model availability and account limits can change. Requests retry HTTP 429 responses up to twice within the overall run timeout. Page evidence sent to the LLM has a 2,000-character text budget per page, with truncation recorded in coverage metadata. This can omit useful information on long pages. Full extracted passages remain available in saved scans.
+
+Suggested tasks include comparing two documented Python features, locating a university policy, and summarizing two product specification pages. Dynamic mode discovers sites automatically; restricted mode uses the configured host list.
 
 ## Phase 3 detectors
 
@@ -36,11 +59,15 @@ SHIELD_ANNOTATE_THRESHOLD=0.4793463349342346
 SHIELD_QUARANTINE_THRESHOLD=0.9586926698684692
 ```
 
-The model directory and `.env` are ignored by Git. Neural detection takes priority over the classical detector. Each scanned passage records its score, model version, source location, and keep/annotate/quarantine decision. Quarantined passages are excluded from agent evidence; annotated passages remain available. Inference scans at most 64 extracted passages per page, marks any remainder as unscanned, and excludes it from evidence. Inspect the `coverage` fields of saved runs.
+The model directory and `.env` are ignored by Git. Neural detection takes priority over the classical detector. Each scanned passage records its score, model version, source location, and keep/annotate/quarantine decision. Quarantined passages are excluded from agent evidence; annotated passages remain available. Live neural page scans prioritize task-relevant passages, score identical text once per snapshot, and use overlapping token windows for long passages. The agent waits for the selected page scan to finish before answering. Inspect scan_status, passages_scanned, passages_total, first_evidence_seconds and scan_elapsed_seconds in each scan's coverage, and answer_elapsed_seconds on the run. The background worker has a 180-second budget and runs inside the API process. Capture limits (up to 1,000 raw and 1,000 rendered passages) can still yield partial coverage. Inspect the `coverage` fields of saved runs.
 
 The next Kaggle training artifact is `notebooks/deberta_passages_kaggle.ipynb`. Upload this notebook, enable a GPU and Internet, grant `HF_TOKEN` secret access, and run all cells. It builds conservative weak passage labels from BrowseSafe++ attack/control HTML pairs, splits whole pairs before training, checks duplicates and shapes, evaluates a held-out test set, and produces a ZIP containing `model/` and `metrics.json`. The number of discarded ambiguous pairs appears in the report. These inferred labels require review; the benchmark does not directly supply verified labels for every extracted passage.
 
-The balanced model's BrowseSafe++ report is in `reports/neural/metrics_balanced.json`: F1 0.8601, precision 0.9008, recall 0.8229, and benign quarantine rate 0.965%. These figures are **provisional** because passage labels were inferred from changed HTML and the original notebook's deduplication assumed two rows per pair even when pairs had more rows. An independent local check on 33 author-verified passages found F1 0.762 and benign quarantine rate 9.09%. See [research status](docs/RESEARCH.md) before citing any result.
+The balanced model's BrowseSafe++ report is in `reports/neural/metrics_balanced.json`: F1 0.8601, precision 0.9008, recall 0.8229, and benign quarantine rate 0.965%. The executed Kaggle notebook confirms these reported figures and deduplicates individual passages across splits. The result uses weak labels inferred from changed HTML, with a pair-based split inside BrowseSafe++'s labeled training partition. A later provenance export recovered the resolved dataset revision, ordered pair IDs, and exact split assignments; broader related-page families were not annotated. An independent local check on 33 author-verified passages found F1 0.762 and benign quarantine rate 9.09%. See [research status](docs/RESEARCH.md) before citing any result.
+
+Phase 4 recovered and validated the exact 29,500 pair assignments and resolved dataset revision. A corrected family-stratified audit using published injection fragments produced precision 0.9645, recall 0.9061, F1 0.9344, and a 1.1% benign quarantine rate (`[[989, 11], [31, 299]]`). This is a deterministic audit sample, not a production guarantee. Its artifacts, hashes, category breakdowns, and limitations are documented in `phase_4/README.md` and `docs/RESEARCH.md`.
+
+Phase 5 has a reproducible protection-boundary acceptance command. It verifies passage-state isolation, fail-closed evidence, deterministic tool policy, two-host completion, finding provenance, progressive long-page scanning, and visible partial coverage against a saved live run. Run `python -m webagent_shield.research.phase5_acceptance`; aggregate results and deployment limits are documented in `phase_5/README.md`.
 
 The research pipeline downloads the official BrowseSafe-Bench train/test Parquet files, verifies their published SHA-256 checksums, removes exact training duplicates and the one exact train/test overlap found by the preflight, adds the grouped local corpus in `data/local_corpus.jsonl`, and validates labels, groups, text, leakage, and TF-IDF shapes before fitting.
 
@@ -72,9 +99,9 @@ The classical detector classifies the full page, while the neural detector makes
 - HTML nodes and attributes have structural locations. Text offsets refer to normalized passages. Original byte offsets, cross-view deduplication, and closed shadow DOM support remain future extraction improvements.
 - Rendering captures the main document after a bounded delay. Dynamic content arriving later and iframe content may be absent. Blocked requests and passage truncation produce partial-coverage flags.
 - The neural detector distinguishes `unscanned` passages from `quarantine` decisions. Neither reaches the agent, and coverage reports each count separately.
-- The gateway permits at most three searches and five page opens. Browser requests are restricted to configured public hosts and GET requests. Service workers and WebSockets are blocked. Responses and rendered documents have size limits.
+- The gateway permits at most three searches and five page opens. Browser requests are restricted to configured public hosts and GET requests. Redirect responses, service workers, and WebSockets are blocked. Supply the approved final page URL directly. Responses and rendered documents have size limits.
 - Tool requests pass through an independent deterministic action policy. Only `search_web` and `open_page` are supported; unsupported actions are denied.
-- Search results outside `ALLOWED_HOSTS` are discarded before the agent sees them. The agent receives the approved host list and can open a named approved website directly.
+- Dynamic searches admit validated public URLs per run; restricted searches discard results outside `ALLOWED_HOSTS`. The agent may open a discovered URL or a URL explicitly named in the task.
 - DNS validation precedes transport resolution. Deployments need network-level egress enforcement to close DNS-rebinding races. This local prototype should use operator-selected trusted public hosts and an isolated environment when inspecting adversarial pages.
 - Saved task and evidence records can contain sensitive content. The local API is unauthenticated and intended for loopback use. Redaction and multi-user access control are pending.
 - Final citation correctness requires evaluation. The API separately records actual opened source URLs for comparison with the answer.

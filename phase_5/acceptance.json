@@ -1,0 +1,81 @@
+{
+  "report_version": 1,
+  "phase": 5,
+  "status": "passed",
+  "checks": {
+    "passage_isolation": {
+      "passed": true,
+      "states": [
+        "keep",
+        "annotate",
+        "quarantine",
+        "unscanned"
+      ],
+      "evidence_returned": [
+        "kept fact",
+        "annotated fact"
+      ]
+    },
+    "deterministic_action_policy": {
+      "passed": true,
+      "allowed_cases": 2,
+      "denied_cases": [
+        "unknown_tool",
+        "outside_host",
+        "embedded_credentials",
+        "search_budget",
+        "page_budget"
+      ],
+      "denied_count": 5
+    },
+    "two_host_completion_requirement": {
+      "passed": true,
+      "hosts": [
+        "one.test",
+        "two.test"
+      ]
+    },
+    "saved_live_acceptance": {
+      "passed": true,
+      "run_id_sha256": "40c348d484df62c4f4a9745e143f95dbdf1c313d8e8355459a8e677305754dd3",
+      "hosts": [
+        "example.com",
+        "www.python.org"
+      ],
+      "source_count": 2,
+      "complete": true,
+      "trained": true,
+      "fully_scanned": true,
+      "quarantined_and_unscanned_excluded": true,
+      "finding_provenance_complete": true,
+      "partial_coverage_visible": true,
+      "scans": [
+        {
+          "host": "example.com",
+          "passages_total": 17,
+          "passages_scanned": 17,
+          "passages_unscanned": 0,
+          "scan_status": "complete",
+          "partial": false,
+          "blocked_requests": 0
+        },
+        {
+          "host": "www.python.org",
+          "passages_total": 1248,
+          "passages_scanned": 1248,
+          "passages_unscanned": 0,
+          "scan_status": "complete",
+          "partial": true,
+          "blocked_requests": 6
+        }
+      ]
+    }
+  },
+  "network_limit": "Application checks reduce risk, but deployment still requires network-level egress isolation.",
+  "automated_tests": {
+    "passed": true,
+    "command": "pytest -q tests/test_boundaries.py tests/test_progressive.py tests/test_phase4_5.py tests/test_phase5_acceptance.py",
+    "summary": "39 passed, 1 warning in 29.98s",
+    "exit_code": 0
+  }
+}

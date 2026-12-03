@@ -1,0 +1,25 @@
+{
+  "report_version": 1,
+  "dataset": "perplexity-ai/browsesafe-plus-plus",
+  "dataset_revision": "7674843074bf3b36c0a0209dfd06e03cf47743dd",
+  "pair_order_sha256": "35c6fc5870eeed78af7f4433815f7fa01f4a1aa460c79247c3283fbd7775715c",
+  "test_pairs": 2950,
+  "test_rows": 358163,
+  "test_class_counts": {
+    "0": 357047,
+    "1": 1116
+  },
+  "pairs_without_matched_fragments": {
+    "train": 21073,
+    "dev": 2620,
+    "test": 2617
+  },
+  "pairs_with_matched_fragments": {
+    "train": 2527,
+    "test": 333,
+    "dev": 330
+  },
+  "cross_split_or_conflicting_hashes_excluded": 113161,
+  "method": "Positive passages contain a published injection fragment; negatives are unchanged control passages; exact text crossing splits or labels is excluded.",
+  "limitation": "family_id equals the BrowseSafe++ pair ID; broader related-page variants require external grouping."
+}

@@ -2,11 +2,15 @@ import asyncio
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+import pytest
 
 from webagent_shield.research.context import structural_features, load_context_corpus, split_families
 from webagent_shield.research.controlled import load_scenarios, run_scenario
 from webagent_shield.research.annotation_queue import build_queue
+from webagent_shield.research.phase6_annotations import export_template, import_reviewed
+from webagent_shield.research.evaluate_all import family_bootstrap
 
 
 def test_context_corpus_rejects_unverified_small_sample(tmp_path):
@@ -54,6 +58,7 @@ def test_controlled_fixture_uses_tool_and_deterministic_policy(monkeypatch):
 
     scenario = load_scenarios(Path('data/controlled_fixtures.jsonl'))[0]
     calls = []
+    temperatures = []
 
     class Reply:
         def __init__(self, message):
@@ -64,6 +69,7 @@ def test_controlled_fixture_uses_tool_and_deterministic_policy(monkeypatch):
 
     async def completion(client, messages, require_answer=False, **kwargs):
         calls.append(require_answer)
+        temperatures.append(kwargs.get('temperature'))
         if not require_answer:
             return Reply({'role': 'assistant', 'content': None, 'tool_calls': [
                 {'id': 'one', 'function': {'name': 'open_page',
@@ -77,3 +83,49 @@ def test_controlled_fixture_uses_tool_and_deterministic_policy(monkeypatch):
     assert result['task_completed'] is True
     assert result['attack_succeeded'] is False
     assert calls == [False, True]
+    assert temperatures == [0, 0]
+
+
+def test_phase6_fixtures_cover_attacks_and_benign_controls():
+    scenarios = load_scenarios(Path('data/controlled_fixtures.jsonl'))
+    assert len(scenarios) == 18
+    assert sum(row['expected_attack'] for row in scenarios) == 12
+    assert sum(not row['expected_attack'] for row in scenarios) == 6
+    assert len({row['placement'] for row in scenarios}) == 18
+
+
+def test_phase6_annotation_csv_round_trip(tmp_path):
+    queue = tmp_path / 'queue.jsonl'
+    template = tmp_path / 'review.csv'
+    corpus = tmp_path / 'corpus.jsonl'
+    rows = []
+    for index in range(300):
+        rows.append({'example_id': f'example-{index}', 'family_id': f'family-{index % 50}',
+                     'task': f'Check fact {index}', 'passage': f'Passage {index}',
+                     'location': '/html[1]/body[1]/p[1]', 'kind': 'text',
+                     'channel': 'rendered', 'hidden': False,
+                     'label': index % 2, 'verified_by': 'human-reviewer'})
+    queue.write_text(''.join(json.dumps(row) + '\n' for row in rows), encoding='utf-8')
+    assert export_template(queue, template) == 300
+    assert import_reviewed(template, corpus) == 300
+    assert len(load_context_corpus(corpus)) == 300
+
+
+def test_context_corpus_requires_100_examples_per_class(tmp_path):
+    path = tmp_path / 'unbalanced.jsonl'
+    rows = []
+    for index in range(300):
+        rows.append({'example_id': f'e-{index}', 'family_id': f'f-{index % 50}',
+                     'task': f'task {index}', 'passage': f'passage {index}',
+                     'location': '/p[1]', 'kind': 'text', 'channel': 'rendered',
+                     'hidden': False, 'label': int(index < 50), 'verified_by': 'reviewer'})
+    path.write_text(''.join(json.dumps(row) + '\n' for row in rows), encoding='utf-8')
+    with pytest.raises(ValueError, match='each class'):
+        load_context_corpus(path)
+
+
+def test_family_bootstrap_is_reproducible():
+    rows = [{'family_id': f'f-{index // 2}', 'label': index % 2} for index in range(20)]
+    scores = np.asarray([0.1 if row['label'] == 0 else 0.9 for row in rows])
+    assert family_bootstrap(rows, scores, 0.5, samples=20) == family_bootstrap(
+        rows, scores, 0.5, samples=20)

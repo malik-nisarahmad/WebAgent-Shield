@@ -10,3 +10,17 @@ models/
 model/
 model_old_backup/
 reports/
+phase_6/annotation_template.csv
+phase_6/annotation_draft_ai.csv
+phase_6/results.json
+phase_6/results.md
+phase_6/split_manifest.json
+phase_6/failure_examples.json
+phase_6/controlled_runs.json
+phase_6/models/
+data/context_corpus.jsonl
+
+# Large benchmark exports and generated provenance (keep summaries and READMEs)
+phase_4/*.parquet
+phase_4/pair_splits.json
+phase_4/provenance.json

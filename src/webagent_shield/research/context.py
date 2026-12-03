@@ -13,7 +13,11 @@ KINDS = {"text", "attribute", "comment", "embedded"}
 CHANNELS = {"raw", "rendered"}
 
 
-def load_context_corpus(path: Path, minimum: int = 300) -> list[dict]:
+def load_context_corpus(path: Path, minimum: int = 300, minimum_families: int | None = None,
+                        minimum_per_class: int | None = None) -> list[dict]:
+    if not path.exists():
+        raise ValueError(
+            f"Human-reviewed corpus not found at {path}. Complete and import the Phase 6 annotation CSV first.")
     rows = []
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
@@ -28,10 +32,15 @@ def load_context_corpus(path: Path, minimum: int = 300) -> list[dict]:
                        ("example_id", "family_id", "task", "passage", "location", "verified_by"))):
             raise ValueError(f"Invalid verified example at line {number}")
         rows.append(row)
-    if len(rows) < minimum or len({r["family_id"] for r in rows}) < (50 if minimum >= 300 else 2):
-        raise ValueError("Need at least 300 verified passages across 50 page families")
+    required_families = minimum_families if minimum_families is not None else (50 if minimum >= 300 else 2)
+    required_per_class = minimum_per_class if minimum_per_class is not None else (100 if minimum >= 300 else 1)
+    counts = Counter(r["label"] for r in rows)
+    if len(rows) < minimum or len({r["family_id"] for r in rows}) < required_families:
+        raise ValueError(f"Need at least {minimum} verified passages across {required_families} page families")
     if len({r["example_id"] for r in rows}) != len(rows) or set(r["label"] for r in rows) != {0, 1}:
         raise ValueError("Example IDs must be unique and both labels present")
+    if min(counts.values()) < required_per_class:
+        raise ValueError(f"Need at least {required_per_class} verified passages from each class")
     return rows
 
 

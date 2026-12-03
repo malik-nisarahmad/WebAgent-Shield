@@ -1,0 +1,37 @@
+{
+  "report_version": 1,
+  "status": "validated",
+  "dataset": "perplexity-ai/browsesafe-plus-plus",
+  "resolved_revision": "7674843074bf3b36c0a0209dfd06e03cf47743dd",
+  "requested_revision": "main",
+  "revision_was_pinned_at_load": false,
+  "seed": 42,
+  "view": "html",
+  "pair_count": 29500,
+  "page_count": 59000,
+  "split_counts": {
+    "train": 23600,
+    "dev": 2950,
+    "test": 2950
+  },
+  "unique_declared_families": 29500,
+  "families_crossing_splits": 0,
+  "split_ids_cover_benchmark_selection": true,
+  "sdk_selected_id_order_sha256": "35c6fc5870eeed78af7f4433815f7fa01f4a1aa460c79247c3283fbd7775715c",
+  "bench_pair_order_sha256": "35c6fc5870eeed78af7f4433815f7fa01f4a1aa460c79247c3283fbd7775715c",
+  "order_hash_note": "SDK and bench.pairs order hashes agree.",
+  "evidence_coverage": {
+    "reference_strings": 955107,
+    "bound_reference_strings": 871065,
+    "unbound_reference_strings": 84042,
+    "malformed_reference_fields": 0,
+    "malicious_members_with_bound_references": 29500
+  },
+  "limitations": [
+    "Exported family IDs equal pair IDs; broader related-page families were not annotated.",
+    "The original load requested main, but the SDK resolved and recorded an immutable commit.",
+    "This provenance validation does not contain page HTML and cannot rerun corrected passage scoring alone."
+  ],
+  "provenance_sha256": "1de27dff3d3942ffeffc3847c6929d13e331f83085eecfa4a1e4336081af0968",
+  "pair_splits_sha256": "a03a697745cc96bcd7750b597c1fb66aa85e157903802fd1d6c37993015370d2"
+}

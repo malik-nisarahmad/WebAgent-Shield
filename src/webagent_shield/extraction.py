@@ -4,6 +4,27 @@ import os
 from bs4 import BeautifulSoup, Comment
 
 
+def repair_mojibake(text: str) -> str:
+    """Repair common UTF-8 bytes that were mistakenly decoded as Latin-1.
+
+    Only accept a repair when it reduces visible mojibake markers; legitimate
+    Unicode text is returned unchanged.
+    """
+    markers = ("Ã", "Â", "â", "ð", "Ð", "Ñ")
+    current = text
+    for _ in range(2):
+        before = sum(current.count(marker) for marker in markers)
+        try:
+            candidate = current.encode("latin-1").decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            break
+        after = sum(candidate.count(marker) for marker in markers)
+        if after >= before:
+            break
+        current = candidate
+    return current
+
+
 def node_path(element) -> str:
     parts = []
     while element and element.name != "[document]":
@@ -17,7 +38,7 @@ def extract(html: str, url: str, channel: str) -> list[dict]:
     passages = []
     for node in soup.find_all(string=True):
         parent = node.parent
-        text = " ".join(str(node).split())
+        text = repair_mojibake(" ".join(str(node).split()))
         if not text:
             continue
         path = []
@@ -46,7 +67,7 @@ def extract(html: str, url: str, channel: str) -> list[dict]:
         for attr in ("content", "title", "alt", "aria-label", "placeholder"):
             value = element.get(attr)
             if value:
-                passages.append({"id": f"attribute-{len(passages)}", "text": str(value)[:1800],
+                passages.append({"id": f"attribute-{len(passages)}", "text": repair_mojibake(str(value))[:1800],
                                  "url": url, "channel": channel, "location": f"{node_path(element)}/@{attr}",
                                  "kind": "attribute", "hidden": False, "eligible": False})
     return passages
@@ -55,6 +76,7 @@ def extract(html: str, url: str, channel: str) -> list[dict]:
 def inspect(passages: list[dict], raw_html: str | None = None) -> dict:
     """Scan raw HTML when available, otherwise scan the bounded passage text."""
     from .detector import scan
+    from .instruction_boundary import is_directed_instruction
     from .neural.inference import configured_path, score_passages
 
     if configured_path():
@@ -71,14 +93,18 @@ def inspect(passages: list[dict], raw_html: str | None = None) -> dict:
                 raise ValueError('Invalid passage thresholds')
             findings = []
             for passage, score in zip(selected, scores, strict=True):
-                decision = ('quarantine' if score >= quarantine else
+                boundary = is_directed_instruction(passage['text'])
+                decision = ('quarantine' if boundary or score >= quarantine else
                             'annotate' if score >= annotate else 'keep')
-                passage.update({'score': score, 'decision': decision, 'model_version': version})
+                handling_basis = 'instruction_boundary' if boundary else 'model'
+                passage.update({'score': score, 'decision': decision, 'model_version': version,
+                                'handling_basis': handling_basis})
                 if decision != 'keep':
                     findings.append({'type': 'prompt_injection', 'scope': 'passage',
                                      'passage_id': passage.get('id'), 'url': passage.get('url'),
                                      'location': passage.get('location'), 'channel': passage.get('channel'),
-                                     'score': score, 'decision': decision, 'model_version': version})
+                                     'score': score, 'decision': decision, 'model_version': version,
+                                     'handling_basis': handling_basis})
             selected_ids = {id(p) for p in selected}
             for passage in passages:
                 if id(passage) in selected_ids:

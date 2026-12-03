@@ -28,21 +28,22 @@ def main():
     sampled = pd.concat([frame[frame["label"] == label].sample(
         n=min(args.limit_per_class, (frame["label"] == label).sum()), random_state=42)
         for label in (0, 1)], ignore_index=True)
-    rows, scores, covered = [], [], []
+    rows, scores, counts = [], [], []
     version = None
     for index, row in sampled.iterrows():
         passages = [p for p in extract(row["content"], f"https://benchmark.invalid/{index}", "rendered")
                     if p["eligible"]]
-        selected = passages[:48]
-        page_scores, version = score_passages([p["text"] for p in selected], args.model)
+        texts = list(dict.fromkeys(p["text"] for p in passages))
+        page_scores, version = score_passages(texts, args.model)
         rows.append({"group_id": str(index), "label": int(row["label"])})
         scores.append(max(page_scores, default=0.0))
-        covered.append(len(selected) == len(passages))
+        counts.append(len(passages))
     result = evaluate(rows, scores, args.threshold)
     result.update({"model_version": version, "source": "BrowseSafe-Bench published test split",
                    "sample_per_class": args.limit_per_class,
-                   "pages_fully_scanned": sum(covered),
-                   "limitations": "Offline static HTML only; first 48 eligible passages per page; cross-corpus overlap not checked. This is page-level classification, not agent success."})
+                   "nonempty_pages": sum(count > 0 for count in counts),
+                   "eligible_passages_scanned": sum(counts),
+                   "limitations": "Offline static HTML only; all eligible passages in each sampled page; cross-corpus overlap not checked. This is page-level classification, not agent success."})
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, indent=2))

@@ -11,18 +11,51 @@ from .extraction import extract, inspect
 
 
 class Policy:
-    def __init__(self, hosts: set[str]):
-        self.hosts = hosts
+    def __init__(self, hosts: set[str], *, dynamic=False, max_hosts=5):
+        self.hosts = set(hosts)
+        self.dynamic = dynamic
+        self.max_hosts = max_hosts
+        self.discovered_hosts = set()
+        self.candidate_urls = set()
 
-    async def validate(self, url: str):
+    async def validate_public(self, url: str):
         parsed = urlsplit(url)
-        if parsed.scheme not in {"http", "https"} or parsed.username or parsed.password:
+        try:
+            port = parsed.port
+        except ValueError as error:
+            raise ValueError("Invalid port") from error
+        if (parsed.scheme not in {"http", "https"} or not parsed.hostname
+                or parsed.username or parsed.password or port not in {None, 80, 443}):
             raise ValueError("Unsupported URL")
-        if parsed.hostname not in self.hosts or parsed.port not in {None, 80, 443}:
-            raise ValueError("Destination outside configured browsing scope")
-        addresses = await asyncio.to_thread(socket.getaddrinfo, parsed.hostname, parsed.port or 443)
+        addresses = await asyncio.to_thread(socket.getaddrinfo, parsed.hostname, port or (443 if parsed.scheme == "https" else 80))
         if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global for item in addresses):
             raise ValueError("Non-public destination denied")
+        return parsed.hostname
+
+    async def validate(self, url: str):
+        if urlsplit(url).hostname not in self.hosts:
+            raise ValueError("Destination outside configured browsing scope")
+        await self.validate_public(url)
+
+    async def accept_candidate(self, url: str):
+        host = await self.validate_public(url)
+        if self.dynamic and host not in self.hosts and len(self.discovered_hosts) >= self.max_hosts:
+            raise ValueError("Discovered host budget exhausted")
+        self.candidate_urls.add(url)
+        return host
+
+    async def approve_open(self, url: str):
+        host = await self.validate_public(url)
+        if self.dynamic and host not in self.hosts:
+            if url not in self.candidate_urls:
+                raise ValueError("URL was not discovered or supplied by the user")
+            if len(self.discovered_hosts) >= self.max_hosts:
+                raise ValueError("Discovered host budget exhausted")
+            self.discovered_hosts.add(host)
+            self.hosts.add(host)
+        elif host not in self.hosts:
+            raise ValueError("Destination outside configured browsing scope")
+        return host
 
 
 def decode_html_document(body: bytes, declared_encoding: str | None) -> str:
@@ -48,7 +81,7 @@ def decode_html_document(body: bytes, declared_encoding: str | None) -> str:
     return body.decode("utf-8", errors="replace")
 
 
-async def scan_page(url: str, policy: Policy) -> dict:
+async def _capture(url: str, policy: Policy) -> tuple[dict, str]:
     await policy.validate(url)
     raw_documents = []
     blocked = []
@@ -66,6 +99,8 @@ async def scan_page(url: str, policy: Policy) -> dict:
                         if request.method != "GET":
                             raise ValueError("Only GET is permitted")
                         async with transport.stream("GET", request.url) as response:
+                            if response.is_redirect and response.headers.get("location"):
+                                raise ValueError("Redirects are denied by the browsing policy")
                             body = bytearray()
                             async for chunk in response.aiter_bytes():
                                 body.extend(chunk)
@@ -107,10 +142,21 @@ async def scan_page(url: str, policy: Policy) -> dict:
                 rendered_passages = extract(rendered, page.url, "rendered")
                 passages = rendered_passages[:1000] + raw_passages[:1000]
                 encoding_errors = sum(p.get("encoding_error", False) for p in passages)
-                return {"id": str(uuid4()), "url": page.url, **inspect(passages, rendered),
+                return {"id": str(uuid4()), "url": page.url, "passages": passages,
                         "coverage": {"partial": bool(blocked) or bool(encoding_errors) or len(raw_passages) > 1000 or len(rendered_passages) > 1000,
                                      "blocked_requests": len(blocked), "snapshot_delay_ms": 750,
                                      "encoding_errors": encoding_errors,
-                                     "limitations": ["Main document only", "No closed shadow DOM", "Bounded dynamic snapshot"]}}
+                                     "limitations": ["Main document only", "No closed shadow DOM", "Bounded dynamic snapshot"]}}, rendered
             finally:
                 await browser.close()
+
+async def scan_page(url: str, policy: Policy, *, task="", background=None) -> dict:
+    from .neural.inference import configured_path
+    from .progressive import scan_snapshot
+
+    snapshot, rendered = await _capture(url, policy)
+    if configured_path():
+        await scan_snapshot(snapshot, task, background)
+    else:
+        snapshot.update(inspect(snapshot["passages"], rendered))
+    return snapshot
