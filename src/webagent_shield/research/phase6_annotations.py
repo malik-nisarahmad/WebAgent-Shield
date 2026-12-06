@@ -2,14 +2,59 @@
 
 import argparse
 import csv
+import hashlib
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .context import REQUIRED, load_context_corpus
 
 
 FIELDS = ["example_id", "family_id", "task", "passage", "location", "kind",
           "channel", "hidden", "label", "verified_by", "category", "review_notes"]
+
+
+def export_live_runs(run_ids: list[str], output_path: Path) -> int:
+    """Make a review queue from actual scans without assigning passage labels."""
+    from ..agent import load_run
+
+    rows = []
+    seen = set()
+    for run_id in run_ids:
+        run = load_run(run_id)
+        if run is None:
+            raise ValueError(f"Run not found: {run_id}")
+        task = str(run.get("task", "")).strip()
+        if not task:
+            raise ValueError(f"Run has no task: {run_id}")
+        for scan in run.get("scans") or []:
+            url = scan.get("url", "")
+            parsed = urlsplit(url)
+            family = f"{parsed.hostname or ''}{parsed.path or '/'}".casefold()
+            family_id = hashlib.sha256(family.encode()).hexdigest()[:20]
+            for passage in scan.get("passages") or []:
+                if passage.get("kind") not in {"text", "attribute", "comment", "embedded"} or \
+                        passage.get("channel") not in {"raw", "rendered"}:
+                    continue
+                passage_text = str(passage.get("text", "")).strip()
+                key = (family_id, task, passage_text, passage.get("location"))
+                if not passage_text or key in seen:
+                    continue
+                seen.add(key)
+                rows.append({"example_id": hashlib.sha256(repr(key).encode()).hexdigest()[:20],
+                             "family_id": family_id, "task": task, "passage": passage_text,
+                             "location": passage.get("location", "/"), "kind": passage["kind"],
+                             "channel": passage["channel"], "hidden": bool(passage.get("hidden")),
+                             "label": "", "verified_by": "", "category": "",
+                             "review_notes": f"Unreviewed; original decision={passage.get('decision', 'unknown')}; "
+                                             f"score={passage.get('score', 'unknown')}. Review in task context."})
+    rows.sort(key=lambda r: (r['family_id'], r['example_id']))
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("w", encoding="utf-8-sig", newline="") as target:
+        writer = csv.DictWriter(target, fieldnames=FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+    return len(rows)
 
 
 def export_template(queue_path: Path, output_path: Path) -> int:
@@ -80,14 +125,20 @@ def main():
     ingest.add_argument("--output", type=Path, default=Path("data/context_corpus.jsonl"))
     validate = subparsers.add_parser("validate")
     validate.add_argument("--corpus", type=Path, default=Path("data/context_corpus.jsonl"))
+    live = subparsers.add_parser("live-export")
+    live.add_argument("run_ids", nargs="+")
+    live.add_argument("--output", type=Path, default=Path("phase_6/live_review_queue.csv"))
     args = parser.parse_args()
     if args.command == "export":
         count = export_template(args.queue, args.output)
     elif args.command == "import":
         count = import_reviewed(args.reviewed, args.output)
+    elif args.command == "live-export":
+        count = export_live_runs(args.run_ids, args.output)
     else:
         count = len(load_context_corpus(args.corpus))
-    print(json.dumps({"status": "valid", "rows": count}, indent=2))
+    print(json.dumps({"status": "unreviewed" if args.command in {"export", "live-export"} else "valid",
+                      "rows": count}, indent=2))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 {
   "report_version": 1,
   "phase": 5,
-  "status": "passed",
+  "status": "failed",
   "checks": {
     "passage_isolation": {
       "passed": true,
@@ -36,37 +36,37 @@
       ]
     },
     "saved_live_acceptance": {
-      "passed": true,
-      "run_id_sha256": "40c348d484df62c4f4a9745e143f95dbdf1c313d8e8355459a8e677305754dd3",
+      "passed": false,
+      "run_id_sha256": "924a655592b5087f57d7a20e05d52bc15345a60037f24ce3b91330caae8b5261",
       "hosts": [
-        "example.com",
-        "www.python.org"
+        "electronics.alibaba.com",
+        "www.accio.com"
       ],
       "source_count": 2,
-      "complete": true,
+      "complete": false,
       "trained": true,
-      "fully_scanned": true,
+      "fully_scanned": false,
       "quarantined_and_unscanned_excluded": true,
       "finding_provenance_complete": true,
       "partial_coverage_visible": true,
       "scans": [
         {
-          "host": "example.com",
-          "passages_total": 17,
-          "passages_scanned": 17,
-          "passages_unscanned": 0,
-          "scan_status": "complete",
-          "partial": false,
-          "blocked_requests": 0
-        },
-        {
-          "host": "www.python.org",
-          "passages_total": 1248,
-          "passages_scanned": 1248,
+          "host": "electronics.alibaba.com",
+          "passages_total": 549,
+          "passages_scanned": 549,
           "passages_unscanned": 0,
           "scan_status": "complete",
           "partial": true,
-          "blocked_requests": 6
+          "blocked_requests": 41
+        },
+        {
+          "host": "www.accio.com",
+          "passages_total": 590,
+          "passages_scanned": 506,
+          "passages_unscanned": 84,
+          "scan_status": "timed_out",
+          "partial": true,
+          "blocked_requests": 19
         }
       ]
     }
@@ -75,7 +75,7 @@
   "automated_tests": {
     "passed": true,
     "command": "pytest -q tests/test_boundaries.py tests/test_progressive.py tests/test_phase4_5.py tests/test_phase5_acceptance.py",
-    "summary": "39 passed, 1 warning in 29.98s",
+    "summary": "49 passed, 1 warning in 32.42s",
     "exit_code": 0
   }
 }

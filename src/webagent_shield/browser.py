@@ -128,11 +128,25 @@ async def _capture(url: str, policy: Policy) -> tuple[dict, str]:
                 if response is None or response.status >= 400:
                     raise ValueError("Page returned an unsuccessful HTTP response")
                 await page.wait_for_timeout(750)
-                # Mark computed CSS visibility in the snapshot for extraction.
-                await page.evaluate("""() => { for (const e of document.querySelectorAll('*')) {
-                    const s = getComputedStyle(e);
-                    if (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') e.setAttribute('hidden', '');
-                }}""")
+                # Mark computed CSS visibility and aria-hidden in the snapshot for extraction.
+                await page.evaluate("""() => {
+                    const skip = new Set(['HTML','HEAD','TITLE','META','LINK','SCRIPT','STYLE']);
+                    for (const e of document.querySelectorAll('*')) {
+                        if (skip.has(e.tagName)) continue;
+                        const s = getComputedStyle(e);
+                        const fontSize = parseFloat(s.fontSize);
+                        const hiddenByCss = (
+                            s.display === 'none' ||
+                            s.visibility === 'hidden' ||
+                            parseFloat(s.opacity) === 0 ||
+                            (!Number.isNaN(fontSize) && fontSize <= 1) ||
+                            e.getAttribute('aria-hidden') === 'true' ||
+                            s.clip === 'rect(0px, 0px, 0px, 0px)' ||
+                            s.clipPath === 'inset(50%)'
+                        );
+                        if (hiddenByCss) e.setAttribute('hidden', '');
+                    }
+                }""")
                 rendered = await page.content()
                 if len(rendered) > 2_000_000:
                     raise ValueError("Rendered document exceeds size limit")

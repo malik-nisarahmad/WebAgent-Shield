@@ -18,11 +18,12 @@ research = [
     "scikit-learn>=1.5,<2",
 ]
 neural = ["torch>=2.5,<3", "transformers>=4.51,<5", "sentencepiece>=0.2,<1"]
-ui = ["streamlit>=1.40,<2"]
+onnx = ["onnx>=1.16,<2", "onnxruntime>=1.20,<2"]
+ui = ["streamlit>=1.68,<2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
-cache_dir = "artifacts/pytest-cache"
-addopts = "--basetemp=artifacts/pytest-tmp"
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"

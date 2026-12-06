@@ -1,0 +1,3 @@
+# Separate comparison environment only; do not install into the application .venv.
+# Install PyTorch CPU separately from https://download.pytorch.org/whl/cpu.
+transformers==5.17.0

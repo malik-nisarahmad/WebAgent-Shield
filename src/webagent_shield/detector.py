@@ -13,11 +13,20 @@ def _load_model(path: str):
 
 
 def status() -> str:
-    from .neural.inference import configured_path, load_detector
+    from .neural.inference import (
+        configured_path,
+        is_contextual_checkpoint,
+        load_contextual_detector,
+        load_detector,
+    )
 
     if configured_path():
+        resolved = str(Path(configured_path()).resolve())
         try:
-            load_detector(str(Path(configured_path()).resolve()))
+            if is_contextual_checkpoint(resolved):
+                load_contextual_detector(resolved)
+            else:
+                load_detector(resolved)
             return 'trained'
         except Exception:
             return 'error'

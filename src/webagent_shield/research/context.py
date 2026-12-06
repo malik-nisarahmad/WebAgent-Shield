@@ -19,18 +19,23 @@ def load_context_corpus(path: Path, minimum: int = 300, minimum_families: int | 
         raise ValueError(
             f"Human-reviewed corpus not found at {path}. Complete and import the Phase 6 annotation CSV first.")
     rows = []
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
         if not line.strip():
             continue
         row = json.loads(line)
         missing = REQUIRED - row.keys()
         if missing:
             raise ValueError(f"Line {number} lacks {sorted(missing)}")
-        if (row["label"] not in {0, 1} or row["kind"] not in KINDS
+        if (not isinstance(row["verified_by"],str) or row["label"] not in {0, 1} or row["kind"] not in KINDS
                 or row["channel"] not in CHANNELS or not isinstance(row["hidden"], bool)
                 or any(not str(row[field]).strip() for field in
                        ("example_id", "family_id", "task", "passage", "location", "verified_by"))):
             raise ValueError(f"Invalid verified example at line {number}")
+        reviewer = row["verified_by"].strip().casefold()
+        if (reviewer.startswith(("ai-", "model-", "auto-")) or
+                "provisional" in reviewer or reviewer in {"unknown", "unreviewed"} or
+                "ai draft only" in str(row.get("review_notes", "")).casefold()):
+            raise ValueError(f"Line {number} has provisional labels, not human-reviewed labels")
         rows.append(row)
     required_families = minimum_families if minimum_families is not None else (50 if minimum >= 300 else 2)
     required_per_class = minimum_per_class if minimum_per_class is not None else (100 if minimum >= 300 else 1)

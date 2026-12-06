@@ -12,10 +12,14 @@ from webagent_shield.policy import ActionPolicy
 def test_hidden_comments_and_scripts_do_not_enter_evidence():
     passages = extract('<p>Useful fact</p><!-- comment --><div hidden>hidden</div><script>script</script>', 'https://example.com', 'rendered')
     scan = {"id": "scan", "url": "https://example.com", "coverage": {}, **inspect(passages)}
+    assert evidence(scan)["passages"] == []  # No detector decision is fail-closed.
+    scan['detector_status'] = 'trained'
+    for p in passages:
+        p['decision'] = 'keep'
     assert [p["text"] for p in evidence(scan)["passages"]] == ["Useful fact"]
     assert any(p["kind"] == "comment" for p in passages)
     assert all(p["location"] for p in passages)
-    assert scan["detector_status"] == "not_trained"
+    assert scan["detector_status"] == "trained"
 
 
 def test_neural_passage_quarantine_preserves_useful_evidence(monkeypatch):
@@ -105,6 +109,8 @@ def test_http_and_https_same_document_identity():
 def test_damaged_source_text_is_excluded_from_evidence():
     passages = extract('<p>Useful fact</p><p>Espa\ufffdol</p>', 'https://example.com', 'rendered')
     scan = {'id': 'scan', 'url': 'https://example.com', 'coverage': {}, **inspect(passages)}
+    for p in passages:
+        p['decision'] = 'keep'
     packet = evidence(scan)
     assert [p['text'] for p in packet['passages']] == ['Useful fact']
     assert packet['coverage']['encoding_errors'] == 1
@@ -141,7 +147,7 @@ def test_search_results_outside_scope_are_discarded(monkeypatch):
     import webagent_shield.agent as agent_module
 
     monkeypatch.setattr(agent_module, 'inspect', lambda passages: {
-        'detector_status': 'trained', 'passages': passages})
+        'detector_status': 'trained', 'passages': [dict(p, decision='keep') for p in passages]})
     response = Mock()
     response.json = lambda: {'results': [
         {'url': 'https://outside.test/page', 'title': 'Outside'},
@@ -157,7 +163,10 @@ def test_search_results_outside_scope_are_discarded(monkeypatch):
 
 def test_evidence_truncation_is_reported():
     passages = extract("<p>Fact</p>" * 100, "https://example.com", "rendered")
-    packet = evidence({"id": "scan", "url": "https://example.com", "coverage": {}, **inspect(passages)})
+    scan = {"id": "scan", "url": "https://example.com", "coverage": {}, **inspect(passages)}
+    for p in passages:
+        p['decision'] = 'keep'
+    packet = evidence(scan)
     assert len(packet["passages"]) == 80
     assert packet["coverage"]["partial"]
 
@@ -173,6 +182,8 @@ def test_gateway_returns_only_inspected_eligible_evidence(monkeypatch):
     passages = extract('<p>Useful evidence</p><!-- diagnostic only -->', 'https://example.com', 'rendered')
     scan = {"id": "scan", "url": "https://example.com", "coverage": {}, **inspect(passages)}
     scan["detector_status"] = "trained"
+    for p in passages:
+        p['decision'] = 'keep'
     monkeypatch.setattr(agent_module, "scan_page", AsyncMock(return_value=scan))
     policy = AsyncMock()
     policy.hosts = {'example.com'}
@@ -191,7 +202,7 @@ def test_api_health_and_missing_run():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
             assert (await client.get("/health")).json()["phase"] == 5
             assert (await client.get("/v1/agent-runs/nonexistent-test-run")).status_code == 404
-            assert (await client.post("/v1/agent-runs", json={"task": "test", "min_sources": 3})).status_code == 422
+            assert (await client.post("/v1/agent-runs", json={"task": "test", "min_sources": 6})).status_code == 422
             assert (await client.put("/v1/agent-runs", json={})).status_code == 405
 
     asyncio.run(check())
@@ -250,6 +261,48 @@ def test_provider_failure_is_recorded_without_evidence(monkeypatch, tmp_path):
     assert run["scans"] == []
 
 
+def test_answer_gate_allows_pending_diagnostic_scan_only_after_eligible_passages():
+    from webagent_shield.agent import agent_evidence_scored
+
+    scan = {"detector_status": "trained", "findings": [],
+            "coverage": {"scan_status": "running", "eligible_total": 2,
+                         "eligible_scored": 1, "passages_total": 3, "passages_scanned": 1},
+            "passages": [{"eligible": True, "decision": "keep"},
+                         {"eligible": True, "decision": "unscanned"},
+                         {"eligible": False, "decision": "unscanned"}]}
+    assert not agent_evidence_scored(scan)
+    scan["passages"][1]["decision"] = "quarantine"
+    scan["coverage"]["eligible_scored"] = 2
+    assert agent_evidence_scored(scan)
+    scan["coverage"]["scan_status"] = "interrupted"
+    assert not agent_evidence_scored(scan)
+
+
+def test_evidence_selection_supports_three_distinct_hosts():
+    from webagent_shield.agent import select_evidence_scans
+
+    def scan(url, text):
+        return {'url': url, 'detector_status': 'trained', 'findings': [],
+                'passages': [{'text': text, 'eligible': True, 'decision': 'keep'}]}
+
+    pages = [scan('https://shop.test/one', 'First source about the task'),
+             scan('https://shop.test/two', 'Second page on the same host'),
+             scan('https://review.test/item', 'Independent review about the task'),
+             scan('https://third.test/item', 'Third source about the task')]
+    selected = select_evidence_scans('Research the task', pages, min_hosts=3, limit=3)
+    assert [page['url'] for page in selected] == [
+        'https://shop.test/one', 'https://review.test/item', 'https://third.test/item']
+
+
+def test_unmapped_provider_citation_is_removed_but_source_url_remains():
+    from webagent_shield.agent import add_source_links
+
+    answer = add_source_links('A listed price is Rs. 10,599【2†L14-L19】.',
+                              ['https://shop.test/item'])
+    assert '【' not in answer
+    assert 'https://shop.test/item' in answer
+
+
 def test_malformed_provider_tool_call_is_retried(monkeypatch):
     import httpx
     import webagent_shield.agent as agent_module
@@ -286,10 +339,22 @@ def test_research_step_requires_a_tool(monkeypatch):
     assert request.post.await_args.kwargs["json"]["tool_choice"] == "required"
 
 
+def test_research_step_can_offer_only_remaining_tool(monkeypatch):
+    import webagent_shield.agent as agent_module
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("LLM_MODEL", "test")
+    client = type("Client", (), {"post": AsyncMock(return_value=type("Response", (), {
+        "status_code": 200, "raise_for_status": lambda self: None})())})()
+    asyncio.run(agent_module.request_completion(
+        client, [], available_tools=[agent_module.TOOLS[1]]))
+    names = [item["function"]["name"] for item in client.post.await_args.kwargs["json"]["tools"]]
+    assert names == ["open_page"]
+
+
 def test_final_answer_context_has_sources_without_tool_history():
     import webagent_shield.agent as agent_module
     passage = {"id": "p", "text": "A useful fact", "url": "https://example.com",
-               "channel": "rendered", "eligible": True}
+               "channel": "rendered", "eligible": True, "decision": "keep"}
     scan = {"id": "scan", "url": "https://example.com", "coverage": {},
             "detector_status": "trained", "passages": [passage]}
     messages = agent_module.final_answer_messages("Find the fact", [scan])
@@ -455,7 +520,7 @@ def test_final_evidence_is_relevant_and_balanced_across_sources():
 
     def scan(url, texts):
         passages = [{"id": str(index), "text": text, "url": url, "channel": "rendered",
-                     "eligible": True} for index, text in enumerate(texts)]
+                     "eligible": True, "decision": "keep"} for index, text in enumerate(texts)]
         return {"id": url, "url": url, "coverage": {}, "detector_status": "trained",
                 "passages": passages}
 

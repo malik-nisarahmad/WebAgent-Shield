@@ -39,7 +39,7 @@ Install the optional UI dependency with `.\.venv\Scripts\python.exe -m pip insta
 .\.venv\Scripts\python.exe -m streamlit run streamlit_app.py
 ```
 
-Open the local URL printed by Streamlit. Enter a task and click **Run protected task**. The interface shows the real agent answer, sources, passage decisions, findings, and scan coverage. When the API uses port 8001, set **Backend URL** in the sidebar to `http://127.0.0.1:8001`. Streamlit calls the existing HTTP API through `ui_client.py`; scanning and model inference remain in FastAPI, so another frontend can use the same endpoints.
+Open the local URL printed by Streamlit. The site has four pages: **Home**, **Scanner**, **How it works** and **Evaluation**. On Scanner, enter a task and click **Search safely**. The report shows the agent answer, sources, blocked and allowed passages side by side, other findings, and scan coverage. Pages live in `app_pages/`; styling and animation live in `src/webagent_shield/ui_style.py`, and scraped page text is never placed in that markup. The Evaluation page's figures are written into the page, so update them when new results are recorded. When the API uses port 8001, set **Backend URL** in the sidebar to `http://127.0.0.1:8001`. Streamlit calls the existing HTTP API through `ui_client.py`; scanning and model inference remain in FastAPI, so another frontend can use the same endpoints.
 
 For neural webpage scans, the agent waits for every extracted passage on a selected page to receive a decision before generating its final answer. A narrow direct-instruction boundary can quarantine explicit commands to the agent even when the neural score is low; findings record `handling_basis=instruction_boundary` so that result is distinguishable from a model-threshold decision. Ordinary website directions and quoted educational examples are still evaluated by the model. Duplicate raw/rendered findings are grouped in the UI.
 
@@ -51,19 +51,42 @@ Suggested tasks include comparing two documented Python features, locating a uni
 
 ## Phase 3 detectors
 
-The fine-tuned DeBERTa model is in `model/model_balanced`. Set these values in your local `.env` and restart the API:
+The current local detector is v4, a fine-tuned `microsoft/deberta-v3-base` model exported to ONNX. Set these values in your local `.env` and restart the API:
 
 ```dotenv
-SHIELD_NEURAL_MODEL_PATH=model/model_balanced
-SHIELD_ANNOTATE_THRESHOLD=0.4793463349342346
-SHIELD_QUARANTINE_THRESHOLD=0.9586926698684692
+SHIELD_NEURAL_MODEL_PATH=models/onnx/v4_deberta_base
+SHIELD_ANNOTATE_THRESHOLD=0.41
+SHIELD_QUARANTINE_THRESHOLD=0.82
 ```
+
+The export is full-precision FP32 (`model.onnx`, about 739 MB). Dynamic INT8 quantization changed 30% of v4 decisions on the exporter's check passages, so it was removed; FP32 matched PyTorch within 0.0000035 on 80 passages. Saved scans label it `deberta-v3-small:onnx:<hash>` because the export config has no `_name_or_path` and the loader falls back to that name; the base model is `deberta-v3-base`. The thresholds belong to this checkpoint and its saved temperature (`shield_temperature` 0.6815). The previous v3 export (`models/onnx/v3_deberta_base_int8`, also FP32 despite the name) used 0.075 and 0.15; the earlier `model/model_balanced` checkpoint uses 0.4793463349342346 and 0.9586926698684692.
+
+v4 missed two of its own promotion targets (Deepset recall and the mixed-test benign rate) and over-blocks phishing-style notices and some error messages when used without the contextual verifier. Keep the verifier enabled. See [research status](docs/RESEARCH.md) for results and limits.
 
 The model directory and `.env` are ignored by Git. Neural detection takes priority over the classical detector. Each scanned passage records its score, model version, source location, and keep/annotate/quarantine decision. Quarantined passages are excluded from agent evidence; annotated passages remain available. Live neural page scans prioritize task-relevant passages, score identical text once per snapshot, and use overlapping token windows for long passages. The agent waits for the selected page scan to finish before answering. Inspect scan_status, passages_scanned, passages_total, first_evidence_seconds and scan_elapsed_seconds in each scan's coverage, and answer_elapsed_seconds on the run. The background worker has a 180-second budget and runs inside the API process. Capture limits (up to 1,000 raw and 1,000 rendered passages) can still yield partial coverage. Inspect the `coverage` fields of saved runs.
 
+### Stage-2 contextual verifier
+
+When LLM credentials are configured, eligible passages that the neural score alone quarantined get a second check by an LLM. Instruction-boundary quarantines are never sent. Rules:
+
+- Each request holds one passage, in full. Passages over 2,000 characters are not verified.
+- A `BENIGN` verdict changes the decision to `annotate`, so the passage reaches the agent marked for caution and stays listed in findings.
+- Failures, timeouts, truncated or malformed replies, and passages beyond the limits stay quarantined.
+- Neighboring text that matches the instruction boundary is left out of the verifier's context.
+- The agent waits for verification before answering from a page. Coverage records `verification_pending`, `verifier_candidates` and `verifier_resolved`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `SHIELD_CONTEXTUAL_VERIFIER` | `true` | Set `false` to disable |
+| `SHIELD_VERIFIER_MODEL` | `LLM_MODEL` | Model used for verification |
+| `SHIELD_VERIFIER_MAX_PASSAGES` | `20` | Requests per scan |
+| `SHIELD_VERIFIER_TIMEOUT_SECONDS` | `45` | Overall time budget per scan |
+
+Flagged passages and the task are sent to the configured LLM provider. One request per passage uses more of the provider's rate limit than batching. The verifier is itself an LLM reading untrusted text, so it can be wrong or manipulated. Its end-to-end effect on missed attacks and false alarms has not been measured.
+
 The next Kaggle training artifact is `notebooks/deberta_passages_kaggle.ipynb`. Upload this notebook, enable a GPU and Internet, grant `HF_TOKEN` secret access, and run all cells. It builds conservative weak passage labels from BrowseSafe++ attack/control HTML pairs, splits whole pairs before training, checks duplicates and shapes, evaluates a held-out test set, and produces a ZIP containing `model/` and `metrics.json`. The number of discarded ambiguous pairs appears in the report. These inferred labels require review; the benchmark does not directly supply verified labels for every extracted passage.
 
-The balanced model's BrowseSafe++ report is in `reports/neural/metrics_balanced.json`: F1 0.8601, precision 0.9008, recall 0.8229, and benign quarantine rate 0.965%. The executed Kaggle notebook confirms these reported figures and deduplicates individual passages across splits. The result uses weak labels inferred from changed HTML, with a pair-based split inside BrowseSafe++'s labeled training partition. A later provenance export recovered the resolved dataset revision, ordered pair IDs, and exact split assignments; broader related-page families were not annotated. An independent local check on 33 author-verified passages found F1 0.762 and benign quarantine rate 9.09%. See [research status](docs/RESEARCH.md) before citing any result.
+The earlier balanced model's BrowseSafe++ report is in `reports/neural/metrics_balanced.json`: F1 0.8601, precision 0.9008, recall 0.8229, and benign quarantine rate 0.965%. The executed Kaggle notebook confirms these reported figures and deduplicates individual passages across splits. The result uses weak labels inferred from changed HTML, with a pair-based split inside BrowseSafe++'s labeled training partition. A later provenance export recovered the resolved dataset revision, ordered pair IDs, and exact split assignments; broader related-page families were not annotated. An independent local check on 33 author-verified passages found F1 0.762 and benign quarantine rate 9.09%. See [research status](docs/RESEARCH.md) before citing any result.
 
 Phase 4 recovered and validated the exact 29,500 pair assignments and resolved dataset revision. A corrected family-stratified audit using published injection fragments produced precision 0.9645, recall 0.9061, F1 0.9344, and a 1.1% benign quarantine rate (`[[989, 11], [31, 299]]`). This is a deterministic audit sample, not a production guarantee. Its artifacts, hashes, category breakdowns, and limitations are documented in `phase_4/README.md` and `docs/RESEARCH.md`.
 

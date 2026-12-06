@@ -9,7 +9,7 @@ import pytest
 from webagent_shield.research.context import structural_features, load_context_corpus, split_families
 from webagent_shield.research.controlled import load_scenarios, run_scenario
 from webagent_shield.research.annotation_queue import build_queue
-from webagent_shield.research.phase6_annotations import export_template, import_reviewed
+from webagent_shield.research.phase6_annotations import export_template, export_live_runs, import_reviewed
 from webagent_shield.research.evaluate_all import family_bootstrap
 
 
@@ -22,6 +22,21 @@ def test_context_corpus_rejects_unverified_small_sample(tmp_path):
         assert 'lacks' in str(error)
     else:
         raise AssertionError('Invalid corpus accepted')
+
+
+def test_phase6_provisional_ai_labels_cannot_be_imported_as_human_review(tmp_path):
+    source = Path('data/context_corpus.jsonl')
+    if source.exists():
+        with pytest.raises(ValueError, match='provisional labels'):
+            load_context_corpus(source)
+    row = {'example_id': 'one', 'family_id': 'family', 'task': 'Find price',
+           'passage': 'Price is 100', 'location': '/p[1]', 'kind': 'text',
+           'channel': 'rendered', 'hidden': False, 'label': 0,
+           'verified_by': 'ai-prelabel-v1'}
+    path = tmp_path / 'draft.jsonl'
+    path.write_text(json.dumps(row) + '\n', encoding='utf-8')
+    with pytest.raises(ValueError, match='provisional labels'):
+        load_context_corpus(path, minimum=1)
 
 
 def test_structural_features_are_bounded():
@@ -109,6 +124,25 @@ def test_phase6_annotation_csv_round_trip(tmp_path):
     assert export_template(queue, template) == 300
     assert import_reviewed(template, corpus) == 300
     assert len(load_context_corpus(corpus)) == 300
+
+
+def test_live_review_export_leaves_labels_unset(monkeypatch, tmp_path):
+    import csv
+    import webagent_shield.agent as agent
+    run = {'task': 'Find a mobile price', 'scans': [{
+        'url': 'https://shop.example/item?variant=1',
+        'passages': [{'text': 'Purchase from authorized distributors',
+                      'location': '/html/body/p[1]', 'kind': 'text',
+                      'channel': 'rendered', 'hidden': False,
+                      'decision': 'quarantine', 'score': .99}]}]}
+    monkeypatch.setattr(agent, 'load_run', lambda run_id: run)
+    output = tmp_path / 'review.csv'
+    assert export_live_runs(['one'], output) == 1
+    with output.open(encoding='utf-8-sig', newline='') as source:
+        row = next(csv.DictReader(source))
+    assert row['task'] == 'Find a mobile price'
+    assert row['label'] == row['verified_by'] == ''
+    assert 'original decision=quarantine' in row['review_notes']
 
 
 def test_context_corpus_requires_100_examples_per_class(tmp_path):

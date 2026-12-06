@@ -90,3 +90,74 @@ def test_dynamic_run_accepts_user_url_without_allowed_hosts(monkeypatch, tmp_pat
     assert run['status'] == 'completed'
     assert run['discovered_hosts'] == ['public.test']
     assert run['scans'][0]['url'] == page
+
+
+def test_search_preserves_user_query_without_assuming_location(monkeypatch):
+    policy = Policy(set(), dynamic=True)
+    response = Mock()
+    response.json.return_value = {'results': []}
+    client = AsyncMock()
+    client.post.return_value = response
+    monkeypatch.setattr('webagent_shield.agent.inspect', lambda passages: {
+        'detector_status': 'trained', 'passages': passages})
+    gateway = Gateway(policy, 'test', client, task='Compare laptop models')
+
+    asyncio.run(gateway.execute('search_web', {'query': 'laptop comparison 2024'}))
+    body = client.post.await_args.kwargs['json']
+    assert body['query'] == 'laptop comparison 2024'
+    assert 'country' not in body
+    assert body['max_results'] == 10
+
+
+def test_rejected_llm_tool_call_opens_another_discovered_host(monkeypatch, tmp_path):
+    import httpx
+    import webagent_shield.agent as agent_module
+    from urllib.parse import urlsplit
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('BROWSING_MODE', 'dynamic')
+    for key in ('LLM_API_KEY', 'LLM_MODEL', 'TAVILY_API_KEY'):
+        monkeypatch.setenv(key, 'test')
+
+    async def public_host(self, url):
+        return urlsplit(url).hostname
+
+    monkeypatch.setattr(Policy, 'validate_public', public_host)
+
+    async def scan_page(url, policy, *, task, background):
+        return {'id': url, 'url': url, 'detector_status': 'trained', 'findings': [],
+                'coverage': {'scan_status': 'complete'}, 'passages': [
+                    {'id': url, 'text': 'Relevant evidence for the task.', 'url': url,
+                     'eligible': True, 'decision': 'keep'}]}
+
+    monkeypatch.setattr(agent_module, 'scan_page', scan_page)
+
+    class Reply:
+        def __init__(self, message):
+            self.message = message
+        def json(self):
+            return {'choices': [{'message': self.message, 'finish_reason': 'stop'}]}
+
+    requests = []
+
+    async def complete(client, messages, require_answer=False, **kwargs):
+        requests.append(require_answer)
+        if len(requests) == 1:
+            return Reply({'role': 'assistant', 'content': None, 'tool_calls': [
+                {'id': 'first', 'function': {'name': 'open_page',
+                                            'arguments': '{"url":"https://first.test/a"}'}}]})
+        if len(requests) == 2:
+            request = httpx.Request('POST', 'https://provider.test/chat/completions')
+            response = httpx.Response(400, request=request,
+                                      json={'error': {'code': 'tool_use_failed'}})
+            raise httpx.HTTPStatusError('bad tool', request=request, response=response)
+        return Reply({'role': 'assistant', 'content': 'A supported answer.'})
+
+    monkeypatch.setattr(agent_module, 'request_completion', complete)
+    run = asyncio.run(agent_module.run_agent(
+        'Compare https://first.test/a and https://second.test/b', min_sources=2, min_hosts=2))
+    assert run['status'] == 'completed'
+    assert run['provider_tool_failures'] == 1
+    assert run['sources'] == ['https://first.test/a', 'https://second.test/b']
+    assert run['actions'][1]['initiator'] == 'coordinator_fallback'
+    assert requests == [False, False, True]

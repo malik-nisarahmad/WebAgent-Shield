@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="198" height="40" viewBox="0 0 198 40">
+  <rect width="198" height="40" rx="20" fill="#0B0D0C"/>
+  <path d="M23 8 34 12v7c0 7-4 11-11 13-7-2-11-6-11-13v-7z" fill="#BFFF2E"/>
+  <path d="m18 19 4 4 7-8" fill="none" stroke="#0B0D0C" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="43" y="25.5" font-family="'Plus Jakarta Sans','Segoe UI',sans-serif" font-size="15" font-weight="700" fill="#F7F3E8">WebAgent Shield</text>
+</svg>

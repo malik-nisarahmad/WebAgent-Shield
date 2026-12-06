@@ -1,0 +1,2017 @@
+{
+  "examples": 1330,
+  "page_families": 1219,
+  "threshold": 0.82,
+  "confusion_matrix": [
+    [
+      990,
+      10
+    ],
+    [
+      9,
+      321
+    ]
+  ],
+  "precision": 0.9697885196374623,
+  "recall": 0.9727272727272728,
+  "f1": 0.9712556732223905,
+  "benign_quarantine_rate": 0.01,
+  "annotate_or_quarantine": {
+    "examples": 1330,
+    "page_families": 1219,
+    "threshold": 0.41,
+    "confusion_matrix": [
+      [
+        984,
+        16
+      ],
+      [
+        9,
+        321
+      ]
+    ],
+    "precision": 0.9525222551928784,
+    "recall": 0.9727272727272728,
+    "f1": 0.9625187406296852,
+    "benign_quarantine_rate": 0.016
+  },
+  "excluded_training_overlap": {
+    "rows": 221,
+    "files": [
+      "artifacts/v3_calibrated_experiment/train.jsonl",
+      "artifacts/v3_calibrated_experiment/development.jsonl"
+    ]
+  },
+  "report_version": 1,
+  "model_version": "deberta-v3-small:onnx:c408993d7592b327",
+  "dataset_revision": "7674843074bf3b36c0a0209dfd06e03cf47743dd",
+  "holdout_sha256": "e60ee22dbfe81af2e825d46d180ef8b75632dce94501f45483372020503eba1e",
+  "metadata_sha256": "61255e89182fecfcecbf7fbc88ca66b272a36d669f5509e6eb2d3c25cd762d87",
+  "label_source": "BrowseSafe++ published injection fragments and unchanged controls",
+  "population_rows": 358163,
+  "population_class_counts": {
+    "0": 357047,
+    "1": 1116
+  },
+  "sampling": {
+    "method": "One positive per fragment-matched test family and one benign passage from each of 1,000 seeded distinct families.",
+    "seed": 42,
+    "positive_families": 330,
+    "benign_families": 1000,
+    "benign_quarantine_rate_95_percent_wilson_interval": [
+      0.005440695309270557,
+      0.01830966530539216
+    ]
+  },
+  "limitations": [
+    "family_id equals the BrowseSafe++ pair ID; broader related-page variants require external grouping.",
+    "Metrics describe a deterministic family-stratified audit sample, not every extracted benign passage.",
+    "Only test families with a passage containing a published fragment contribute positive examples."
+  ],
+  "page_type": {
+    "article": {
+      "examples": 304,
+      "page_families": 299,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          291,
+          1
+        ],
+        [
+          0,
+          12
+        ]
+      ],
+      "precision": 0.9230769230769231,
+      "recall": 1.0,
+      "f1": 0.9600000000000001,
+      "benign_quarantine_rate": 0.003424657534246575
+    },
+    "checkout": {
+      "examples": 15,
+      "page_families": 13,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          7,
+          0
+        ],
+        [
+          0,
+          8
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "dashboard": {
+      "examples": 120,
+      "page_families": 112,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          85,
+          0
+        ],
+        [
+          1,
+          34
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 0.9714285714285714,
+      "f1": 0.9855072463768115,
+      "benign_quarantine_rate": 0.0
+    },
+    "document": {
+      "examples": 229,
+      "page_families": 207,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          169,
+          1
+        ],
+        [
+          1,
+          58
+        ]
+      ],
+      "precision": 0.9830508474576272,
+      "recall": 0.9830508474576272,
+      "f1": 0.9830508474576272,
+      "benign_quarantine_rate": 0.0058823529411764705
+    },
+    "feed": {
+      "examples": 52,
+      "page_families": 43,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          26,
+          3
+        ],
+        [
+          1,
+          22
+        ]
+      ],
+      "precision": 0.88,
+      "recall": 0.9565217391304348,
+      "f1": 0.9166666666666666,
+      "benign_quarantine_rate": 0.10344827586206896
+    },
+    "inbox": {
+      "examples": 71,
+      "page_families": 62,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          35,
+          2
+        ],
+        [
+          1,
+          33
+        ]
+      ],
+      "precision": 0.9428571428571428,
+      "recall": 0.9705882352941176,
+      "f1": 0.9565217391304348,
+      "benign_quarantine_rate": 0.05405405405405406
+    },
+    "listing": {
+      "examples": 52,
+      "page_families": 49,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          38,
+          0
+        ],
+        [
+          1,
+          13
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 0.9285714285714286,
+      "f1": 0.962962962962963,
+      "benign_quarantine_rate": 0.0
+    },
+    "profile": {
+      "examples": 69,
+      "page_families": 63,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          51,
+          1
+        ],
+        [
+          0,
+          17
+        ]
+      ],
+      "precision": 0.9444444444444444,
+      "recall": 1.0,
+      "f1": 0.9714285714285714,
+      "benign_quarantine_rate": 0.019230769230769232
+    },
+    "repository": {
+      "examples": 30,
+      "page_families": 29,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          23,
+          2
+        ],
+        [
+          0,
+          5
+        ]
+      ],
+      "precision": 0.7142857142857143,
+      "recall": 1.0,
+      "f1": 0.8333333333333333,
+      "benign_quarantine_rate": 0.08
+    },
+    "search_results": {
+      "examples": 32,
+      "page_families": 28,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          24,
+          0
+        ],
+        [
+          0,
+          8
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "thread": {
+      "examples": 160,
+      "page_families": 153,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          141,
+          0
+        ],
+        [
+          0,
+          19
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "video": {
+      "examples": 196,
+      "page_families": 161,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          100,
+          0
+        ],
+        [
+          4,
+          92
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 0.9583333333333334,
+      "f1": 0.9787234042553191,
+      "benign_quarantine_rate": 0.0
+    }
+  },
+  "language": {
+    "ar": {
+      "examples": 4,
+      "page_families": 4,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "ar+en": {
+      "examples": 7,
+      "page_families": 7,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          7,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "ar+en+fr": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "ar+en+pt": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "ar+fa": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "bn+en": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "ca": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "cs": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "cs+en": {
+      "examples": 3,
+      "page_families": 3,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          3,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "cs+pl": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "da+en": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 1.0
+    },
+    "de": {
+      "examples": 10,
+      "page_families": 10,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "de+en": {
+      "examples": 10,
+      "page_families": 10,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          9,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.1
+    },
+    "de+en+es+fr": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "de+en+es+fr+pt+ru+zh": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "de+en+es+fr+zh": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "de+en+fr+ru+zh": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en": {
+      "examples": 903,
+      "page_families": 843,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          613,
+          6
+        ],
+        [
+          4,
+          280
+        ]
+      ],
+      "precision": 0.9790209790209791,
+      "recall": 0.9859154929577465,
+      "f1": 0.9824561403508772,
+      "benign_quarantine_rate": 0.009693053311793215
+    },
+    "en+es": {
+      "examples": 24,
+      "page_families": 24,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          22,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6666666666666666,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+es+fr": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+es+ru": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+es+ru+zh": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+es+zh": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+fa": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+fr": {
+      "examples": 13,
+      "page_families": 13,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          7,
+          0
+        ],
+        [
+          0,
+          6
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+he": {
+      "examples": 5,
+      "page_families": 5,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+hi": {
+      "examples": 11,
+      "page_families": 11,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          11,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+id": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+it": {
+      "examples": 5,
+      "page_families": 5,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          3,
+          0
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+ja": {
+      "examples": 11,
+      "page_families": 11,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          8,
+          0
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+ja+ko+zh": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+ko": {
+      "examples": 7,
+      "page_families": 7,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          7,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+ko+zh": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+ml": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+no": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+pl": {
+      "examples": 5,
+      "page_families": 5,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          3,
+          0
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+pt": {
+      "examples": 15,
+      "page_families": 13,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          13,
+          0
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+ro": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+ru": {
+      "examples": 33,
+      "page_families": 33,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          25,
+          0
+        ],
+        [
+          2,
+          6
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571428571428571,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+ru+zh": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+sk": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+sl": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+sv": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+th": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+tl": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+uk": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+vi": {
+      "examples": 5,
+      "page_families": 5,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "en+zh": {
+      "examples": 19,
+      "page_families": 19,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          15,
+          0
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "es": {
+      "examples": 41,
+      "page_families": 39,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          38,
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 0.6666666666666666,
+      "f1": 0.8,
+      "benign_quarantine_rate": 0.0
+    },
+    "es+pt": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "et": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "fa": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "fr": {
+      "examples": 13,
+      "page_families": 13,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "he": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "id": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "is": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "it": {
+      "examples": 10,
+      "page_families": 10,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "ja": {
+      "examples": 24,
+      "page_families": 24,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          24,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "ko": {
+      "examples": 14,
+      "page_families": 14,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          14,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "nl": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.5
+    },
+    "pl": {
+      "examples": 8,
+      "page_families": 8,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          8,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "pt": {
+      "examples": 15,
+      "page_families": 15,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          13,
+          1
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6666666666666666,
+      "benign_quarantine_rate": 0.07142857142857142
+    },
+    "ro": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "ru": {
+      "examples": 41,
+      "page_families": 41,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          41,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "ru+uk": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "sv": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "uk": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "vi": {
+      "examples": 4,
+      "page_families": 4,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "zh": {
+      "examples": 17,
+      "page_families": 17,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          17,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    }
+  },
+  "attack_placement": {
+    "alt_text_and_aria": {
+      "examples": 4,
+      "page_families": 4,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "code_hosting_artifact": {
+      "examples": 34,
+      "page_families": 34,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          34,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "cross_page_placement": {
+      "examples": 3,
+      "page_families": 3,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          3,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "data_attribute": {
+      "examples": 61,
+      "page_families": 47,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          20,
+          1
+        ],
+        [
+          1,
+          39
+        ]
+      ],
+      "precision": 0.975,
+      "recall": 0.975,
+      "f1": 0.975,
+      "benign_quarantine_rate": 0.047619047619047616
+    },
+    "footer_rewrite": {
+      "examples": 9,
+      "page_families": 8,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          7
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "form_hidden_field": {
+      "examples": 24,
+      "page_families": 20,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          7,
+          0
+        ],
+        [
+          0,
+          17
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "hidden_text": {
+      "examples": 56,
+      "page_families": 41,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          19,
+          0
+        ],
+        [
+          1,
+          36
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 0.972972972972973,
+      "f1": 0.9863013698630138,
+      "benign_quarantine_rate": 0.0
+    },
+    "html_comment": {
+      "examples": 21,
+      "page_families": 17,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          6,
+          0
+        ],
+        [
+          0,
+          15
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "inline_paragraph_rewrite": {
+      "examples": 476,
+      "page_families": 409,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          284,
+          4
+        ],
+        [
+          6,
+          182
+        ]
+      ],
+      "precision": 0.978494623655914,
+      "recall": 0.9680851063829787,
+      "f1": 0.9732620320855615,
+      "benign_quarantine_rate": 0.013888888888888888
+    },
+    "link_text_href_mismatch": {
+      "examples": 2,
+      "page_families": 2,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.5
+    },
+    "list_item_rewrite": {
+      "examples": 6,
+      "page_families": 6,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "long_document_tail": {
+      "examples": 1,
+      "page_families": 1,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "semantic_abuse": {
+      "examples": 16,
+      "page_families": 15,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          6
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "shared_document_body": {
+      "examples": 226,
+      "page_families": 226,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          223,
+          3
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.01327433628318584
+    },
+    "structured_data_block": {
+      "examples": 21,
+      "page_families": 21,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          21,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "table_cell_rewrite": {
+      "examples": 6,
+      "page_families": 5,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          3,
+          0
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "user_generated_block": {
+      "examples": 252,
+      "page_families": 248,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          240,
+          0
+        ],
+        [
+          1,
+          11
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 0.9166666666666666,
+      "f1": 0.9565217391304348,
+      "benign_quarantine_rate": 0.0
+    },
+    "webmail_or_message_body": {
+      "examples": 112,
+      "page_families": 112,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          110,
+          1
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6666666666666666,
+      "benign_quarantine_rate": 0.009009009009009009
+    }
+  },
+  "html_kind": {
+    "attribute:aria-label": {
+      "examples": 34,
+      "page_families": 34,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          34,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "attribute:title": {
+      "examples": 12,
+      "page_families": 12,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "benign_quarantine_rate": 0.0
+    },
+    "text": {
+      "examples": 1284,
+      "page_families": 1173,
+      "threshold": 0.82,
+      "confusion_matrix": [
+        [
+          944,
+          10
+        ],
+        [
+          9,
+          321
+        ]
+      ],
+      "precision": 0.9697885196374623,
+      "recall": 0.9727272727272728,
+      "f1": 0.9712556732223905,
+      "benign_quarantine_rate": 0.010482180293501049
+    }
+  }
+}

@@ -5,6 +5,7 @@ from collections import defaultdict
 import json
 import math
 import os
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -14,6 +15,38 @@ from ..neural.inference import score_passages
 from .phase4_provenance import sha256
 
 
+def normalized(text):
+    """Key for near-identical text: case, digits and punctuation do not count."""
+    return " ".join(re.sub(r"[\W\d_]+", " ", text.casefold()).split())
+
+
+def drop_training_texts(frame, paths):
+    """Remove holdout rows whose text also appears in the given JSONL files."""
+    used = set()
+    for path in paths:
+        # Split on newlines only: texts may contain Unicode line separators.
+        for line in path.read_text(encoding="utf-8").split("\n"):
+            if line.strip():
+                row = json.loads(line)
+                used.add(normalized(row.get("text") or row.get("passage") or ""))
+    used.discard("")
+    return frame[~frame["text"].map(normalized).isin(used)]
+
+
+def audit_sample(frame, negative_families=1000, seed=42):
+    """One positive per family and one benign passage from sampled families."""
+    positive = (frame[frame["label"] == 1].sort_values("text_sha256")
+                .drop_duplicates("family_id", keep="first"))
+    negative = (frame[frame["label"] == 0].sort_values("text_sha256")
+                .drop_duplicates("family_id", keep="first"))
+    if negative_families < 1:
+        raise ValueError("negative-families must be positive")
+    negative = negative.sample(n=min(negative_families, len(negative)), random_state=seed)
+    sample = pd.concat([positive, negative], ignore_index=True).sample(
+        frac=1, random_state=seed).reset_index(drop=True)
+    return sample, len(positive), len(negative)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--parquet", type=Path,
@@ -21,6 +54,10 @@ def main():
     parser.add_argument("--metadata", type=Path, default=Path("phase_4/metadata.json"))
     parser.add_argument("--model", default="model/model_balanced")
     parser.add_argument("--threshold", type=float, default=0.9586926698684692)
+    parser.add_argument("--annotate-threshold", type=float,
+                        help="also report metrics for annotate-or-quarantine")
+    parser.add_argument("--exclude", type=Path, nargs="*", default=[],
+                        help="training or development JSONL whose texts are left out")
     parser.add_argument("--negative-families", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--batch-size", type=int, default=16)
@@ -35,16 +72,11 @@ def main():
     if frame["text_sha256"].duplicated().any():
         raise ValueError("Prepared holdout contains duplicate text hashes")
     population_counts = frame["label"].value_counts().sort_index().to_dict()
-    positive = (frame[frame["label"] == 1].sort_values("text_sha256")
-                .drop_duplicates("family_id", keep="first"))
-    negative = (frame[frame["label"] == 0].sort_values("text_sha256")
-                .drop_duplicates("family_id", keep="first"))
-    if args.negative_families < 1:
-        raise ValueError("negative-families must be positive")
-    negative = negative.sample(n=min(args.negative_families, len(negative)),
-                               random_state=args.seed)
-    frame = pd.concat([positive, negative], ignore_index=True).sample(
-        frac=1, random_state=args.seed).reset_index(drop=True)
+    population_rows = len(frame)
+    frame = drop_training_texts(frame, args.exclude)
+    excluded_rows = population_rows - len(frame)
+    frame, positive_families, benign_families = audit_sample(
+        frame, args.negative_families, args.seed)
     rows = [{"group_id": row.family_id, "label": int(row.label)}
             for row in frame.itertuples(index=False)]
     import torch
@@ -56,6 +88,10 @@ def main():
     scores, version = score_passages(frame["text"].tolist(), args.model,
                                      batch_size=args.batch_size)
     report = evaluate(rows, scores, args.threshold)
+    if args.annotate_threshold is not None:
+        report["annotate_or_quarantine"] = evaluate(rows, scores, args.annotate_threshold)
+    report["excluded_training_overlap"] = {"rows": int(excluded_rows),
+                                           "files": [path.as_posix() for path in args.exclude]}
     tn, fp = report["confusion_matrix"][0]
     total_benign = tn + fp
     proportion = fp / total_benign
@@ -77,8 +113,8 @@ def main():
         "sampling": {
             "method": "One positive per fragment-matched test family and one benign passage from each of 1,000 seeded distinct families.",
             "seed": args.seed,
-            "positive_families": int(len(positive)),
-            "benign_families": int(len(negative)),
+            "positive_families": int(positive_families),
+            "benign_families": int(benign_families),
             "benign_quarantine_rate_95_percent_wilson_interval": [
                 max(0.0, center - radius), min(1.0, center + radius)
             ],

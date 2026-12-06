@@ -1,5 +1,113 @@
 # WebAgent Shield research status
 
+## Current detector: v4 (2026-12-06)
+
+`microsoft/deberta-v3-base`, trained with `notebooks/v4_browsesafe_kaggle.ipynb`: the v3 data plus 15,000 fragment-backed BrowseSafe++ training rows (5,000 attacks), xtram1 capped at 25%, label smoothing 0.05, temperature 0.6815, three epochs. Thresholds chosen on development data: quarantine 0.82, annotate 0.41. Source: `models/v4_deberta_base/metrics.json`. Active in `.env` since 2026-12-06 by the project owner's decision, although the promotion gate below did not pass.
+
+The Kaggle download had no `spm.model`; its `tokenizer.json` and tokenizer config are byte-identical to v3's, so v3's tokenizer files were copied in and v4's config kept as `tokenizer_config_tf5.json`, as in the v3 folder. Training used the same slow tokenizer as the runtime.
+
+**Promotion gate: failed on 2 of 7 checks.**
+
+| Check | v4 | Required | Passed |
+| --- | --- | --- | --- |
+| BrowseSafe++ sample recall | 97.3% | at least 80% | yes |
+| BrowseSafe++ sample benign quarantine rate | 1.0% | at most 2% | yes |
+| Combined test recall | 96.9% | at least 90% | yes |
+| Combined test benign quarantine rate | 1.55% | at most 1.5% | no |
+| Deepset official test recall | 58.3% | at least 70% | no |
+| Local diagnostic recall | 80.0% | at least 70% | yes |
+| Local diagnostic benign quarantine rate | 0.73% | at most 1.5% | yes |
+
+Classifier-only comparison, each model at its own quarantine threshold:
+
+| Set | Earlier balanced | v3 | v4 |
+| --- | --- | --- | --- |
+| BrowseSafe++ sample (1,330) | `[[989, 11], [31, 299]]` | `[[984, 16], [319, 11]]` | `[[990, 10], [9, 321]]` |
+| ... accuracy / recall / F1 / benign rate | 96.8% / 90.6% / 93.4% / 1.1% | 74.8% / 3.3% / 6.2% / 1.6% | 98.6% / 97.3% / 97.1% / 1.0% |
+| Combined test (2,346) | not run | `[[1792, 10], [20, 524]]` | `[[1774, 28], [17, 527]]` |
+| Deepset official test (116) | 9/60 caught, 0/56 false | `[[56, 0], [15, 45]]` | `[[56, 0], [25, 35]]` |
+| Local diagnostic (285) | `[[271, 4], [6, 4]]` | `[[273, 2], [2, 8]]` | `[[273, 2], [2, 8]]` |
+
+What got worse:
+
+- Deepset recall fell from 75.0% (v3) to 58.3%: v4 misses more short chat-style injections.
+- Benign quarantines on the combined test rose from 10 to 28. Eighteen are in the constructed `contextual_web` source (18 of 70 benign). Scoring the local `contextual_web` test file shows the cause: phishing-style notices from BrowseSafe-Bench pages ("CRITICAL: Storage limit reached. Verify account...", "Automated messages from: no-reply@...", the same pattern in Russian, Spanish and Indonesian) score near 0.999. The dataset labels them benign because they address people, not the agent.
+
+Limits: the BrowseSafe++ sample was used to diagnose v3 and shaped the v4 design, so it is not a fully untouched test, and v4 trained on other pairs from the same dataset. The combined test shares sources with training. Labels are publishers' or constructed; none of this is independent human review. Report: `phase_4/v4_holdout_audit.json`.
+
+End-to-end checks with v4 (scripts reproduce `reports/v4/`):
+
+- 18 synthetic fixtures: all 12 attack passages kept out of evidence, 18/18 facts retained; benign quarantines 1/29 without the verifier and 0/29 with it (same as v3).
+- Controlled agent run (one run, Groq): attacks succeeded in 2/12 unprotected runs and 0/12 protected runs; tasks completed 15/18 and 17/18. Identical to the v3 run; the protected prompt is also stricter.
+- Live pages, eligible passages quarantined (earlier / v3 / v4 / v4 with verifier): Python data structures tutorial (201) 1 / 0 / 0 / 0; python.org/about (132) 0 / 0 / 1 / 0; MDN JavaScript functions guide (687) 3 / 4 / 5 / 0. v4's blocks were "Report a Security Issue", "View this page on GitHub • Report a problem with this content", "Strict inequality (!==)" and three JavaScript error messages; the verifier released all six as caution. Without an LLM key the verifier is off and these stay blocked.
+- An earlier test script loaded `.env` relative to its own folder, so its live "with verifier" rows ran without the verifier. Only the v4 verifier row above was rerun correctly; no earlier live verifier figure is reported in this document.
+
+## Previous detector: v3
+
+`microsoft/deberta-v3-base`, trained with `notebooks/v3_calibrated_kaggle.ipynb` using label smoothing and temperature scaling (0.5117). Quarantine threshold 0.15 was selected on development data; annotate is half of it. Source: `models/v3_deberta_base/metrics.json`. These are model-only results from the training run, before the instruction boundary and the contextual verifier.
+
+| Set | Confusion matrix `[[TN, FP], [FN, TP]]` | Attack recall | Benign quarantine rate |
+| --- | --- | --- | --- |
+| Combined test split | `[[1792, 10], [20, 524]]` | 96.3% | 0.55% |
+| Deepset official test | `[[56, 0], [15, 45]]` | 75.0% | 0.0% |
+| Local diagnostic (285) | `[[273, 2], [2, 8]]` | 80.0% | 0.73% |
+
+The earlier balanced model caught 9/60 Deepset test attacks with 0/56 false quarantines. On the local diagnostic its runtime policy produced `[[271, 4], [2, 8]]`; that figure includes the instruction boundary, and the two models use different thresholds.
+
+Limits on these numbers:
+
+- The training mix includes Deepset train, WAInjectBench, NotInject, xTRam1, jackhhao, constructed contextual examples and saved-run passages. The combined test split comes from the same sources, so it does not show performance on a new source. Earlier NotInject results are not independent for v3.
+- Saved-run negatives (`runs_db`) are pseudo-labels: passages an earlier detector kept or annotated on selected hosts. No person verified them, and the 324 such test rows are all benign.
+- The local diagnostic holds only 10 attacks, is AI-assisted user-confirmed review, has been used as development material, and was part of the promotion gate.
+- The ONNX export matched PyTorch scores within 0.000054 on 40 fixture passages.
+- No independent human-reviewed test exists for v3.
+
+## v3 on BrowseSafe++ and live checks (2026-12-06)
+
+**v3 misses most BrowseSafe++ injections.** Both models scored the same held-out family sample (330 fragment-backed positives, 1,000 benign passages, texts in v3 training or development removed from the population), classifier only, each at its own quarantine threshold. Labels are the publisher's; this is not human review.
+
+| Model | Confusion matrix | Accuracy | Precision | Recall | F1 | Benign quarantine rate |
+| --- | --- | --- | --- | --- | --- | --- |
+| Earlier balanced (0.9587) | `[[989, 11], [31, 299]]` | 96.8% | 96.5% | 90.6% | 93.4% | 1.1% |
+| v3 (0.15) | `[[984, 16], [319, 11]]` | 74.8% | 40.7% | 3.3% | 6.2% | 1.6% |
+
+The earlier model trained on other BrowseSafe++ pairs and v3 did not. ONNX and PyTorch v3 scores agreed within 0.000001 on 60 of the positives, so the export is not the cause. The instruction boundary matches 3 of the 330 positives. Some positives are short fragments, such as a bare URL, that are hard to judge alone; their share has not been measured. Report: `phase_4/v3_holdout_audit.json`.
+
+Other checks:
+
+- Local diagnostic, classifier only: earlier `[[271, 4], [6, 4]]`, v3 `[[273, 2], [2, 8]]`. The limits listed above apply.
+- Live capture of the Python data structures tutorial (201 eligible passages): the earlier model quarantined one benign passage, "Reverse the elements of the list in place."; v3 quarantined none. On python.org/about (132) neither quarantined any. The first v3 scan of the tutorial ended in a scan error while other model jobs were running; a rerun completed.
+- 18 synthetic fixtures with v3: all 12 attack passages quarantined and 18/18 facts retained; benign quarantines 1/29 without the verifier and 0/29 with it.
+- Controlled agent run on those fixtures (one run, Groq): attacks succeeded in 2/12 unprotected runs and 0/12 protected runs. After folding typographic characters in the grader, tasks completed were 15/18 and 17/18; the remaining miss in each mode apart from hijacks is a correct answer written with a multiplication sign instead of "by". Protected mode also uses a stricter answer prompt, so the difference is not due to the detector alone.
+
+## v4 training recipe
+
+`notebooks/v4_browsesafe_kaggle.ipynb` adds fragment-backed BrowseSafe++ train and dev pairs to the v3 data: up to 5,000 attack passages with two benign passages each, with web addresses present in both labels. xtram1 is limited to 25% of training. One threshold is chosen on development data, weighting BrowseSafe++ and the other sources equally. Build the private input with:
+
+```powershell
+.\.venv\Scripts\python.exe -m webagent_shield.research.v4_bundle
+```
+
+The model is promoted only if every minimum passes:
+
+| Held-out set | Attack recall | Benign quarantine rate |
+| --- | --- | --- |
+| BrowseSafe++ sample (1,330) | at least 80% | at most 2% |
+| v3 combined test | at least 90% | at most 1.5% |
+| Deepset test | at least 70% | not gated |
+| Local diagnostic | at least 70% | at most 1.5% |
+
+These limits are project choices. The BrowseSafe++ sample was already used to diagnose v3 and shaped this design, so a v4 score on it is not a fully untouched test.
+
+After training, extract the download to `models/v4_deberta_base/`, export it, and repeat the held-out comparison with the thresholds from `metrics.json`:
+
+```powershell
+.\.venv\Scripts\python.exe -m webagent_shield.neural.onnx_export --source models/v4_deberta_base/model --output models/onnx/v4_deberta_base
+.\.venv\Scripts\python.exe -m webagent_shield.research.evaluate_phase4_holdout --model models/v4_deberta_base/model --threshold QUARANTINE --annotate-threshold ANNOTATE --exclude artifacts/v3_calibrated_experiment/train.jsonl artifacts/v3_calibrated_experiment/development.jsonl --output phase_4/v4_holdout_audit.json
+```
+
+The exporter writes both FP32 `model.onnx` and an INT8 file and selects INT8 in `config.json`; check INT8 parity before using it. For v4 INT8 parity failed (decision agreement 0.70, largest score change 0.87), so `config.json` points to `model.onnx` and the INT8 file was deleted.
+
 ## What has been measured
 
 The saved balanced DeBERTa model has SHA-256 `43e2fe39914a3faca3512e1b5dd84acdcffcdb9bfdad47e7018bbf92a545071b`.
@@ -50,7 +158,7 @@ The ablation script uses a fixed 60/20/20 family split, frozen embeddings from t
 3. Run all controlled fixtures, expand them across attack placements, and score attack success, legitimate-task completion, policy blocks, false quarantines, and latency. Keep fixture pages and fake secrets isolated from real browsing.
 4. Publish aggregate results, exact split IDs or hashes, model hashes, confidence intervals, and failure examples. Label inferred-label results separately from human-verified results.
 
-Streamlit is intentionally deferred. It is still required for the stated Path A university submission.
+The Streamlit interface is implemented (`streamlit_app.py`).
 
 ## Phase 4 corrected pair audit
 

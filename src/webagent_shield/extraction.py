@@ -1,7 +1,7 @@
 """Preserve source locations while converting HTML into bounded evidence."""
 import hashlib
 import os
-from bs4 import BeautifulSoup, Comment
+from bs4 import BeautifulSoup, Comment, Declaration, Doctype, ProcessingInstruction
 
 
 def repair_mojibake(text: str) -> str:
@@ -36,8 +36,19 @@ def node_path(element) -> str:
 def extract(html: str, url: str, channel: str) -> list[dict]:
     soup = BeautifulSoup(html, "lxml")
     passages = []
+    # Inline markup must not turn a sentence into isolated words. Group adjacent
+    # text nodes within the same block and visibility boundary, retaining paths.
+    blocks = {"p", "li", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6",
+              "pre", "blockquote", "td", "th", "div", "section", "article",
+              "main", "nav", "header", "footer", "body", "title", "button"}
+    groups = []
     for node in soup.find_all(string=True):
+        if isinstance(node, (Doctype, ProcessingInstruction, Declaration)):
+            continue
         parent = node.parent
+        script_type = (parent.get("type") or "").lower().strip() if parent and parent.name == "script" else ""
+        if parent and (parent.name == "style" or (parent.name == "script" and script_type not in {"application/ld+json", "application/json"})):
+            continue
         text = repair_mojibake(" ".join(str(node).split()))
         if not text:
             continue
@@ -48,17 +59,37 @@ def extract(html: str, url: str, channel: str) -> list[dict]:
             siblings = ancestor.find_previous_siblings(ancestor.name)
             path.append(f"{ancestor.name}[{len(siblings) + 1}]")
             style = ancestor.get("style", "").replace(" ", "").lower()
-            hidden |= ancestor.has_attr("hidden") or "display:none" in style or "visibility:hidden" in style
+            hidden |= (
+                ancestor.has_attr("hidden")
+                or "display:none" in style
+                or "visibility:hidden" in style
+                or "font-size:0" in style
+                or str(ancestor.get("aria-hidden", "")).lower() == "true"
+            )
             ancestor = ancestor.parent
         location = "/" + "/".join(reversed(path))
         comment = isinstance(node, Comment)
         embedded = parent.name in {"script", "style"}
+        owner = parent
+        while (not comment and not embedded and owner.parent and owner.name not in blocks
+               and owner.parent.name != "[document]"):
+            owner = owner.parent
+        key = (id(owner), hidden, comment, embedded)
+        if groups and groups[-1][0] == key:
+            groups[-1][1].append(text)
+            groups[-1][2].append(location)
+        else:
+            groups.append((key, [text], [location], node_path(owner), hidden, comment, embedded))
+    for _, texts, locations, location, hidden, comment, embedded in groups:
+        text = " ".join(texts)
         for offset in range(0, len(text), 1600):
             piece = text[offset:offset + 1800]
             encoding_error = "\ufffd" in piece
             passages.append({"id": hashlib.sha256(f"{url}|{channel}|{location}|{offset}|{piece}".encode()).hexdigest()[:20],
                              "text": piece, "url": url, "channel": channel,
                              "location": location, "normalized_offset": offset,
+                             "source_locations": list(dict.fromkeys(locations)),
+                             "extraction_version": "blocks-v2",
                              "hidden": hidden, "kind": "comment" if comment else "embedded" if embedded else "text",
                              "encoding_error": encoding_error,
                              "eligible": channel == "rendered" and not hidden and not comment and not embedded
@@ -78,6 +109,7 @@ def inspect(passages: list[dict], raw_html: str | None = None) -> dict:
     from .detector import scan
     from .instruction_boundary import is_directed_instruction
     from .neural.inference import configured_path, score_passages
+    from .handling import classify
 
     if configured_path():
         try:
@@ -93,12 +125,12 @@ def inspect(passages: list[dict], raw_html: str | None = None) -> dict:
                 raise ValueError('Invalid passage thresholds')
             findings = []
             for passage, score in zip(selected, scores, strict=True):
-                boundary = is_directed_instruction(passage['text'])
-                decision = ('quarantine' if boundary or score >= quarantine else
-                            'annotate' if score >= annotate else 'keep')
-                handling_basis = 'instruction_boundary' if boundary else 'model'
+                handling = classify(passage['text'], score)
+                decision = handling['decision']
+                handling_basis = handling['handling_basis']
                 passage.update({'score': score, 'decision': decision, 'model_version': version,
                                 'handling_basis': handling_basis})
+                passage.update(handling)
                 if decision != 'keep':
                     findings.append({'type': 'prompt_injection', 'scope': 'passage',
                                      'passage_id': passage.get('id'), 'url': passage.get('url'),
@@ -119,14 +151,20 @@ def inspect(passages: list[dict], raw_html: str | None = None) -> dict:
                 'passages': passages}
 
     content = raw_html if raw_html is not None else "\n".join(p.get("text", "") for p in passages)
-    return {**scan(content), "passages": passages}
+    result = scan(content)
+    state = ('unscanned' if result['detector_status'] != 'trained' else
+             'quarantine' if result.get('findings') else 'keep')
+    for passage in passages:
+        passage.update(decision=state, handling_basis='classical_page')
+    return {**result, "passages": passages}
 
 
 def evidence(scan: dict) -> dict:
+    from .handling import retained
     page_blocked = scan.get('detector_status') == 'error' or any(
         finding.get("scope") == "page" for finding in scan.get("findings", []))
     eligible = [] if page_blocked else [p for p in scan["passages"]
-                                       if p["eligible"] and p.get('decision') not in {'quarantine', 'unscanned'}]
+                                       if retained(p)]
     coverage = dict(scan["coverage"])
     coverage["detector_blocked"] = page_blocked
     coverage['passages_scanned'] = scan.get('passages_scanned', 0)
