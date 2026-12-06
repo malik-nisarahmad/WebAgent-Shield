@@ -47,6 +47,9 @@ def _load_onnx_bundle(path: str, config: dict, onnx_file: Path):
     tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True, use_fast=False)
     options = ort.SessionOptions()
     options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    # Use every logical core: on a 2-core/4-thread laptop CPU this was about 10% faster
+    # than ONNX Runtime's default of one thread per physical core.
+    options.intra_op_num_threads = os.cpu_count() or 0
     session = ort.InferenceSession(str(onnx_file), options, providers=['CPUExecutionProvider'])
     digest = _file_digest(onnx_file)
     return tokenizer, session, 'onnx-cpu', f"{config.get('_name_or_path', 'deberta-v3-small')}:onnx:{digest}"
@@ -96,6 +99,40 @@ def _checkpoint_temperature(path: str) -> float:
     return temp
 
 
+# Padded tokens allowed in one CPU batch. Every window in a batch is padded to the
+# longest one, and DeBERTa's cost grows faster than linearly with length, so one
+# 512-token window padded together with seven short ones made all eight cost as much
+# as long windows (measured: 8 x 32 tokens 0.7 s, 8 x 512 tokens 16-20 s).
+_PADDED_TOKEN_BUDGET = 1024
+
+
+def _length_batches(windows, batch_size: int) -> list[list[int]]:
+    """Group window indexes by length so little compute is spent on padding.
+
+    Scores do not depend on batch order: each window is masked separately, and the
+    caller keeps the maximum per passage.
+    """
+    order = sorted(range(len(windows)), key=lambda i: len(windows[i]["input_ids"]))
+    batches, current = [], []
+    for i in order:
+        length = len(windows[i]["input_ids"])
+        if current and (len(current) == batch_size or (len(current) + 1) * length > _PADDED_TOKEN_BUDGET):
+            batches.append(current)
+            current = []
+        current.append(i)
+    if current:
+        batches.append(current)
+    return batches
+
+
+def warm_up(path: str) -> None:
+    """Load a checkpoint and run one tiny batch, so the first real scan is not slow."""
+    if is_contextual_checkpoint(path):
+        score_contextual_passages([{"task": "warm up", "passage": "Opening hours are 9 to 5."}], path)
+    else:
+        score_passages(["Opening hours are 9 to 5."], path)
+
+
 def _score_windows(tokenizer, model, device, windows, owners, count: int, batch_size: int,
                    temperature: float = 1.0) -> list[float]:
     import math
@@ -107,15 +144,15 @@ def _score_windows(tokenizer, model, device, windows, owners, count: int, batch_
         import numpy as np
 
         input_names = [item.name for item in model.get_inputs()]
-        for index in range(0, len(windows), batch_size):
-            batch = tokenizer.pad(windows[index:index + batch_size], padding=True, return_tensors="np")
+        for batch_ids in _length_batches(windows, batch_size):
+            batch = tokenizer.pad([windows[i] for i in batch_ids], padding=True, return_tensors="np")
             feed = {name: np.asarray(batch[name], dtype=np.int64) for name in input_names if name in batch}
             logits = np.asarray(model.run(None, feed)[0], dtype=np.float32) / float(temperature)
             shifted = logits - np.max(logits, axis=-1, keepdims=True)
             exp = np.exp(shifted)
             probabilities = (exp / np.sum(exp, axis=-1, keepdims=True))[:, 1].tolist()
-            for owner, score in zip(owners[index:index + batch_size], probabilities, strict=True):
-                maximum[owner] = max(maximum[owner], float(score))
+            for i, score in zip(batch_ids, probabilities, strict=True):
+                maximum[owners[i]] = max(maximum[owners[i]], float(score))
         return maximum
 
     import torch

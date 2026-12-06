@@ -13,7 +13,7 @@ from .neural.inference import (
     score_passages,
 )
 from .instruction_boundary import is_directed_instruction
-from .handling import classify
+from .handling import classify, secondary_model_path
 from .verifier import verifier_enabled, verify_flagged_passages
 
 
@@ -52,6 +52,8 @@ async def scan_snapshot(scan, task, background=None):
     started = perf_counter()
     path = configured_path()
     contextual = bool(path) and is_contextual_checkpoint(path)
+    # The secondary model is passage-only; it is not combined with contextual checkpoints.
+    secondary_path = secondary_model_path() if path and not contextual else ""
     terms = set(re.findall(r"[^\W_]+", task.casefold())) - {
         "a", "an", "at", "the", "is", "of", "for", "what", "on", "and", "page",
         "in", "to", "how", "does", "find", "please", "cite", "this", "it"}
@@ -104,13 +106,20 @@ async def scan_snapshot(scan, task, background=None):
                     scores, version = await asyncio.to_thread(score_contextual_passages, items, path)
                 else:
                     scores, version = await asyncio.to_thread(score_passages, batch_keys, path)
+                secondary = [None] * len(batch_keys)
+                if secondary_path:
+                    secondary, second_version = await asyncio.to_thread(score_passages, batch_keys, secondary_path)
+                    version = f"{version}+{second_version}"
+                    if len(secondary) != len(batch_keys) or not all(
+                            math.isfinite(s) and 0 <= s <= 1 for s in secondary):
+                        raise ValueError("Invalid secondary model scores")
                 if len(scores) != len(batch_keys) or not all(math.isfinite(s) and 0 <= s <= 1 for s in scores):
                     raise ValueError("Invalid model scores")
                 scan["model_version"] = version
                 relevant = False
-                for key, score in zip(batch_keys, scores):
+                for key, score, second in zip(batch_keys, scores, secondary):
                     text = key[0] if contextual else key
-                    handling = classify(text, score)
+                    handling = classify(text, score, second)
                     decision = handling['decision']
                     handling_basis = handling['handling_basis']
                     for p in groups[key]:

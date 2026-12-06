@@ -1,7 +1,7 @@
 import streamlit as st
 
 from webagent_shield.ui_client import ShieldAPIError
-from webagent_shield.ui_style import PRESETS, page_head, scanning_console
+from webagent_shield.ui_style import PRESETS, SCAN_HOWTO, SCAN_STEPS_NOTE, page_head, scanning_console
 from webagent_shield.ui_view import (
     allowed_passages,
     blocked_threats,
@@ -16,7 +16,7 @@ from webagent_shield.ui_view import (
 client = st.session_state.get("shield_client")
 health = st.session_state.get("shield_health", {})
 
-st.html(page_head("02", "Scanner", "Screen the web *before your AI reads it*",
+st.html(page_head("02", "Scanner", "Screen the web before *your AI reads it*",
                   "Ask a question or paste a link. Suspicious passages are held back and shown to you.",
                   "scanner"))
 
@@ -26,6 +26,13 @@ if client is None:
         title="Cannot reach the Shield backend", icon=":material/error:",
     )
 
+if client is not None and health.get("verifier_enabled") is False:
+    st.warning(
+        "Without an LLM key, passages the detector flags stay blocked, so more normal text may be held back. "
+        "Set `LLM_API_KEY` and `LLM_MODEL` on the backend to turn the second check on.",
+        title="Strict mode: the LLM second check is off", icon=":material/gpp_maybe:",
+    )
+
 st.session_state.setdefault("task_input", "")
 
 
@@ -33,29 +40,32 @@ def _set_task(prompt_text: str) -> None:
     st.session_state["task_input"] = prompt_text
 
 
-with st.container(horizontal=True, key="presets", vertical_alignment="center"):
-    st.caption("Examples")
-    for label, icon, prompt_text in PRESETS:
-        st.button(label, icon=icon, on_click=_set_task, args=(prompt_text,))
-
-with st.container(key="task_card"), st.form("task_form", border=True):
-    task = st.text_area(
-        "What would you like the AI to research?",
-        key="task_input",
-        height=96,
-        placeholder="Example: Compare budget laptop specs, or summarize https://example.com",
-    )
-    with st.expander("Search options", icon=":material/tune:"):
-        opt1, opt2 = st.columns(2)
-        min_sources = opt1.selectbox("Minimum pages to read", [1, 2])
-        min_hosts = opt2.selectbox("Minimum different websites", [1, 2])
-    submitted = st.form_submit_button(
-        "Search safely",
-        type="primary",
-        icon=":material/search:",
-        disabled=client is None,
-        width="stretch",
-    )
+with st.container(key="workarea"):
+    form_col, side_col = st.columns([7, 5], gap="large")
+    with form_col, st.container(key="task_card"), st.form("task_form", border=True):
+        task = st.text_area(
+            "What would you like the AI to research?",
+            key="task_input",
+            height=132,
+            placeholder="Example: Compare budget laptop specs, or summarize https://example.com",
+        )
+        with st.expander("Search options", icon=":material/tune:"):
+            opt1, opt2 = st.columns(2)
+            min_sources = opt1.selectbox("Minimum pages to read", [1, 2])
+            min_hosts = opt2.selectbox("Minimum different websites", [1, 2])
+        submitted = st.form_submit_button(
+            "Search safely",
+            type="primary",
+            icon=":material/search:",
+            disabled=client is None,
+            width="stretch",
+        )
+    with form_col:
+        st.html(SCAN_STEPS_NOTE)
+    with side_col, st.container(key="examples"):
+        st.html(SCAN_HOWTO)
+        for label, icon, prompt_text in PRESETS:
+            st.button(label, icon=icon, on_click=_set_task, args=(prompt_text,), width="stretch")
 
 if submitted:
     if not task.strip():
@@ -77,7 +87,7 @@ if submitted:
 run = st.session_state.get("shield_run")
 if run:
     run_id = run.get("id")
-    header_col, refresh_col = st.columns([4, 1], vertical_alignment="center")
+    header_col, refresh_col = st.container(key="report_head").columns([4, 1], vertical_alignment="center")
     with header_col:
         st.header("Screening report")
     with refresh_col:
@@ -138,7 +148,7 @@ if run:
                 title="Still working", icon=":material/pending:",
             )
 
-    mcols = st.columns(4)
+    mcols = st.columns(4, gap="small")
     metrics = [
         ("Passages sent to the AI", len(allowed)),
         ("Passages blocked", len(active_threats)),
@@ -156,7 +166,7 @@ if run:
 
     if run.get("answer"):
         st.subheader("AI answer")
-        with st.container(border=True):
+        with st.container(border=True, key="answer"):
             st.markdown(run["answer"])
             links = source_links(run)
             if links:
@@ -171,7 +181,7 @@ if run:
     )
 
     with tab_compare:
-        blocked_col, allowed_col = st.columns(2)
+        blocked_col, allowed_col = st.columns(2, gap="medium")
         with blocked_col:
             st.subheader(f":material/block: Held back ({len(active_threats)})")
             if not active_threats:

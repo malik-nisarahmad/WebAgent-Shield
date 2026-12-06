@@ -27,6 +27,9 @@ def status() -> str:
                 load_contextual_detector(resolved)
             else:
                 load_detector(resolved)
+                from .handling import secondary_model_path
+                if secondary_model_path():
+                    load_detector(str(Path(secondary_model_path()).resolve()))
             return 'trained'
         except Exception:
             return 'error'

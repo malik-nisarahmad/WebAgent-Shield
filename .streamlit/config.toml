@@ -1,14 +1,14 @@
 [theme]
 showWidgetBorder = true
 showSidebarBorder = true
-baseRadius = "14px"
+baseRadius = "12px"
 buttonRadius = "full"
-font = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+font = "'Geist':https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap"
 codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
 codeFontSize = "0.875rem"
-baseFontSize = 15
-headingFontSizes = ["34px", "26px", "20px", "17px", "15px", "14px"]
-headingFontWeights = [700, 600, 600, 600, 600, 600]
+baseFontSize = 16
+headingFontSizes = ["40px", "30px", "22px", "18px", "16px", "14px"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
 linkUnderline = false
 
 [theme.light]

@@ -4,7 +4,7 @@ import os
 import streamlit as st
 
 from webagent_shield.ui_client import ShieldAPIError, ShieldClient
-from webagent_shield.ui_style import CSS, DARK_CSS, ICON_CSS, LIGHT_CSS, TILT_JS
+from webagent_shield.ui_style import CSS, DARK_CSS, ICON_CSS, LIGHT_CSS, MOTION_CSS
 from webagent_shield.ui_theme import black_mode_switch
 
 st.set_page_config(layout="wide", page_icon=":material/shield:", initial_sidebar_state="collapsed")
@@ -13,7 +13,7 @@ st.html(CSS)
 st.html(ICON_CSS)
 is_dark = getattr(getattr(st.context, "theme", None), "type", None) == "dark"
 st.html(DARK_CSS if is_dark else LIGHT_CSS)
-st.html(TILT_JS, unsafe_allow_javascript=True)
+st.html(MOTION_CSS)
 
 page = st.navigation(
     [
@@ -45,8 +45,15 @@ with st.sidebar:
         st.badge("Backend offline", icon=":material/error:", color="red")
     elif detector == "trained":
         st.badge("Detector ready", icon=":material/verified_user:", color="green")
+    elif detector == "loading":
+        st.badge("Detector loading", icon=":material/hourglass_top:", color="blue")
+        st.caption("The model loads once when the backend starts (about 30 seconds). A scan started now waits for it.")
     else:
         st.badge(f"Detector: {detector}", icon=":material/warning:", color="orange")
+    if health.get("verifier_enabled") is False:
+        st.badge("LLM second check off", icon=":material/gpp_maybe:", color="orange")
+    if health.get("secondary_model"):
+        st.caption("Two detector models combined")
     if health.get("browsing_mode"):
         st.caption(f"Browsing mode: {health['browsing_mode']}")
 

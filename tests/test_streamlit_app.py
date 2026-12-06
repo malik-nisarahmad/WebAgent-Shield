@@ -43,12 +43,19 @@ def test_report_separates_blocked_from_allowed_without_overclaiming(monkeypatch)
     assert "Passages blocked" in [m.label for m in app.metric]
 
 
-def test_motion_can_be_paused_from_home(monkeypatch):
+def test_home_hero_holds_the_actions_and_loops_only_when_motion_is_allowed(monkeypatch):
+    from webagent_shield.ui_style import CSS, HERO_COPY, HERO_PROOF, HERO_VISUAL, MOTION_CSS
+
     app = _app(monkeypatch)
-    toggle = next(t for t in app.toggle if t.label == "Pause motion")
-    app = toggle.set_value(True).run()
-    assert not app.exception
-    assert app.session_state["pause_motion"] is True
+    assert {"Open the scanner", "See how it works"} <= {b.label for b in app.button}
+    # Base styles never loop outside the scanning console; every loop lives in the
+    # motion layer, inside the block that the system "reduce motion" setting turns off.
+    assert "infinite" not in CSS[:CSS.index("/* ---------- Scanner: terminal-style console")]
+    allowed = MOTION_CSS.index("@media (prefers-reduced-motion: no-preference)")
+    assert "infinite" in MOTION_CSS and MOTION_CSS.index("infinite") > allowed
+    assert "ws-scanline" in HERO_VISUAL and "Check the web" in HERO_COPY
+    # Count-up numbers keep their real value for screen readers.
+    assert '<span class="ws-sr">97%</span>' in HERO_PROOF
 
 
 def test_scanning_console_escapes_the_task():
@@ -58,3 +65,16 @@ def test_scanning_console_escapes_the_task():
     assert "<script>" not in markup
     assert "&lt;script&gt;" in markup
     assert markup.count("<li") == len(SCAN_STEPS) + 1
+
+
+def test_style_blocks_have_no_tag_like_text_that_st_html_would_strip():
+    import re
+
+    from webagent_shield import ui_style
+
+    # st.html sanitises its input and removes a whole <style> block whose text looks
+    # like markup, which silently drops every rule in it.
+    for name in ("CSS", "DARK_CSS", "LIGHT_CSS", "MOTION_CSS", "ICON_CSS"):
+        block = getattr(ui_style, name)
+        inner = block.split("<style>", 1)[1].rsplit("</style>", 1)[0]
+        assert not re.search(r"<[/\w!]", inner), name

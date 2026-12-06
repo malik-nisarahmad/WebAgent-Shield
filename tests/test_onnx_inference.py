@@ -50,3 +50,17 @@ def test_exported_onnx_int8_checkpoint_scores_if_present():
     )
     assert ":onnx:" in version
     assert len(scores) == 2 and all(0.0 <= s <= 1.0 for s in scores)
+
+
+def test_length_batches_keep_short_windows_away_from_long_ones():
+    from webagent_shield.neural.inference import _PADDED_TOKEN_BUDGET, _length_batches
+
+    lengths = [512, 30, 40, 35, 500, 32, 60, 33, 31]
+    windows = [{"input_ids": [1] * n} for n in lengths]
+    batches = _length_batches(windows, batch_size=8)
+    assert sorted(i for batch in batches for i in batch) == list(range(len(lengths)))
+    for batch in batches:
+        assert len(batch) <= 8
+        assert len(batch) == 1 or len(batch) * max(lengths[i] for i in batch) <= _PADDED_TOKEN_BUDGET
+    # The seven short windows share one batch instead of being padded to 512 tokens.
+    assert any(len(batch) == 7 for batch in batches)

@@ -63,6 +63,16 @@ The export is full-precision FP32 (`model.onnx`, about 739 MB). Dynamic INT8 qua
 
 v4 missed two of its own promotion targets (Deepset recall and the mixed-test benign rate) and over-blocks phishing-style notices and some error messages when used without the contextual verifier. Keep the verifier enabled. See [research status](docs/RESEARCH.md) for results and limits.
 
+Improvement phase 1 (no retraining) tested v3 and v4 together and smaller v4 files. No combination passed the promotion gate: requiring both models to agree cut false blocks to 0.28% but missed almost all BrowseSafe++ attacks, and the OR rule added false blocks. The FP16 and INT8-weight files changed decisions at the block line. v4 alone in FP32 stays in use. An opt-in second model is available for experiments:
+
+```dotenv
+SHIELD_SECONDARY_MODEL_PATH=models/onnx/v3_deberta_base_int8
+SHIELD_SECONDARY_QUARANTINE_THRESHOLD=0.9998
+SHIELD_SECONDARY_ANNOTATE_THRESHOLD=0.4999
+```
+
+A passage is then quarantined when either model reaches its quarantine threshold. Scripts: `research/phase1_scores.py`, `phase1_select.py`, `phase1_compress.py`, `verifier_probe.py`, `neural/compress.py`; results in `reports/phase1/` and [research status](docs/RESEARCH.md).
+
 The model directory and `.env` are ignored by Git. Neural detection takes priority over the classical detector. Each scanned passage records its score, model version, source location, and keep/annotate/quarantine decision. Quarantined passages are excluded from agent evidence; annotated passages remain available. Live neural page scans prioritize task-relevant passages, score identical text once per snapshot, and use overlapping token windows for long passages. The agent waits for the selected page scan to finish before answering. Inspect scan_status, passages_scanned, passages_total, first_evidence_seconds and scan_elapsed_seconds in each scan's coverage, and answer_elapsed_seconds on the run. The background worker has a 180-second budget and runs inside the API process. Capture limits (up to 1,000 raw and 1,000 rendered passages) can still yield partial coverage. Inspect the `coverage` fields of saved runs.
 
 ### Stage-2 contextual verifier

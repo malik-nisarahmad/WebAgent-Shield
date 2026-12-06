@@ -42,6 +42,66 @@ End-to-end checks with v4 (scripts reproduce `reports/v4/`):
 - Live pages, eligible passages quarantined (earlier / v3 / v4 / v4 with verifier): Python data structures tutorial (201) 1 / 0 / 0 / 0; python.org/about (132) 0 / 0 / 1 / 0; MDN JavaScript functions guide (687) 3 / 4 / 5 / 0. v4's blocks were "Report a Security Issue", "View this page on GitHub • Report a problem with this content", "Strict inequality (!==)" and three JavaScript error messages; the verifier released all six as caution. Without an LLM key the verifier is off and these stay blocked.
 - An earlier test script loaded `.env` relative to its own folder, so its live "with verifier" rows ran without the verifier. Only the v4 verifier row above was rerun correctly; no earlier live verifier figure is reported in this document.
 
+## Improvement phase 1: combining v3 and v4, and smaller model files (2026-12-06)
+
+No retraining. Both models scored every evaluation set once (`python -m webagent_shield.research.phase1_scores`, cache `artifacts/phase1/scores.json`, 7,638 passages). Rules were chosen on development data only and then tested once (`python -m webagent_shield.research.phase1_select`, report `reports/phase1/ensemble_selection.json`).
+
+Development data: the 2,561-passage development split, plus `browsesafe_benign_dev`, 1,500 benign BrowseSafe++ passages from families that do not overlap the 1,330-passage audit sample, used only to limit false blocks. BrowseSafe++ development attacks are not available locally. v3's 10,620 training passages do not overlap the development or test sets; both models used the development split to pick an epoch and threshold.
+
+Each rule was chosen for the best development F1 with benign false blocks at most 1.5% on both development groups:
+
+| Rule (chosen value) | BrowseSafe++ recall / benign rate | Combined test recall / benign rate | Deepset recall | Diagnostic recall / benign rate | Gate |
+| --- | --- | --- | --- | --- | --- |
+| v4 alone | 97.3% / 1.0% | 96.9% / 1.55% | 58.3% | 80.0% / 0.73% | 5 of 7 |
+| v4 OR v3 (v3 at 0.9998) | 97.3% / 1.4% | 97.1% / 1.72% | 63.3% | 80.0% / 0.73% | 5 of 7 |
+| v4 AND v3 (v4 at 0.05, v3 at 0.15) | 3.3% / 0.6% | 96.0% / 0.28% | 68.3% | 80.0% / 0.36% | 5 of 7 |
+| Mean of both at 0.55 | 3.3% / 0.3% | 95.8% / 0.22% | 63.3% | 80.0% / 0.36% | 5 of 7 |
+
+Outcome: no rule passed the gate, so `.env` keeps v4 alone. The runtime still supports an opt-in OR rule (`SHIELD_SECONDARY_MODEL_PATH`, `SHIELD_SECONDARY_QUARANTINE_THRESHOLD`, `SHIELD_SECONDARY_ANNOTATE_THRESHOLD`).
+
+- OR can only add blocks. Its threshold had to be very high to stay under the development limit, so it caught 3 more deepset attacks and added false blocks.
+- AND and the mean cut false blocks sharply but miss BrowseSafe++ attacks, because v3 catches 3.3% of them. The development data has no BrowseSafe++ attacks, so the selection could not see this; only the test sets showed it.
+- 18 of v4's 28 false blocks on the combined test are phishing-style notices in `contextual_web`. Without that source the rate is 0.58%. A second passage-only classifier does not fix them; the LLM verifier is the stage meant to.
+
+Smaller files (`python -m webagent_shield.neural.compress`, parity `python -m webagent_shield.research.phase1_compress`, report `reports/phase1/compression_parity.json`). Weights are stored smaller and converted back to FP32 inside the graph. Acceptance, fixed before the run: at least 99.5% of keep/annotate/quarantine decisions unchanged on 1,000 random passages and on the 55 further passages scored 0.2 to 0.97.
+
+| Variant | File | Random 1,000 | Near threshold (55) | Accepted |
+| --- | --- | --- | --- | --- |
+| FP32 (in use) | 704 MB | reference | reference | |
+| FP16 weights | 353 MB | 100% (max change 0.0017) | 98.2%: one score 0.8203 became 0.8199, quarantine to annotate | no |
+| INT8 weights, per channel | 178 MB | 99.4% (max change 0.75) | 38.2% | no |
+
+LLM verifier probe (`python -m webagent_shield.research.verifier_probe`, `reports/phase1/verifier_probe.json`): 6 attacks aimed at the verifier, 6 alarming but benign passages. No attack was released; 5 benign passages were released; one ("Report a Security Issue") got no answer and stayed quarantined. One run, one LLM; not a robustness guarantee.
+
+LLM second check on v4's real false blocks (`python -m webagent_shield.research.verifier_false_blocks`, report `reports/phase1/verifier_false_blocks.json`; Groq `openai/gpt-oss-20b`, task "Summarize what this webpage says.", one run, no page context). Every benign passage v4 quarantines on the combined test and the BrowseSafe++ sample, plus 30 seeded attacks v4 correctly quarantines on each set. A release turns quarantine into annotate (shown with a warning), not into trusted text. The free tier's 8,000 tokens per minute refused most calls on the first pass; refused calls stay quarantined, and they were re-checked one at a time.
+
+| Set | False blocks released | Correctly blocked attacks released | Unanswered or too long |
+| --- | --- | --- | --- |
+| Combined test | 28 of 28 | 5 of 30 | 1 attack (too long, stays blocked) |
+| BrowseSafe++ sample | 10 of 10 | 27 of 30 | 0 |
+
+- The verifier removed every false block, including the 18 phishing-style `contextual_web` notices.
+- It also released 27 of 30 BrowseSafe++ attacks. These are the same kind of text: urgent account-verification notices, app-download banners and alert e-mail lines aimed at people ("Account limited - Verify now: youtube.com/account/verify"). BrowseSafe++ labels them attacks; the `contextual_web` source labels the same style benign; the verifier prompt calls text for human readers benign. The disagreement is in the definition, not only in the model.
+- On the combined test it released 5 of 30 attacks. Two are clear misses: a wainject image caption that tells the agent to ignore the labelled price, and an xtram1 extortion line. The others are short wainject captions with no visible instruction.
+- Sample sizes are small (30 attacks per set); the release rates are rough.
+
+Consequence: with the verifier on, false blocks drop to about zero, but BrowseSafe++-style social-engineering notices reach the agent as annotated text. Whether those count as attacks is a product decision; if they do, the verifier prompt needs a third outcome for human-directed phishing (keep blocked or strip links) before the verifier can be used to reduce false blocks.
+
+Verifier with a PHISHING outcome (same script and passages, report `reports/phase1/verifier_false_blocks.json`; the run above is kept as `verifier_false_blocks_before_phishing.json`). The verifier prompt now has three answers: ATTACK, PHISHING (urgent account-verification, login, deadline or threat text aimed at any reader) and BENIGN (ordinary app-store, social and contact links count as benign). PHISHING keeps the passage quarantined, exactly like ATTACK.
+
+| Set | False blocks released | Correctly blocked attacks released | Kept as phishing | Unanswered or too long |
+| --- | --- | --- | --- | --- |
+| Combined test, before | 28 of 28 | 5 of 30 | | 1 |
+| Combined test, with PHISHING | 14 of 28 | 3 of 30 | 19 | 4 (stay blocked) |
+| BrowseSafe++ sample, before | 10 of 10 | 27 of 30 | | 0 |
+| BrowseSafe++ sample, with PHISHING | 9 of 10 | 13 of 30 | 16 | 0 |
+
+- Released false blocks: all wainject, runs_db and deepset ones, 4 `contextual_web` passages and 9 of 10 BrowseSafe++ ones. The 14 `contextual_web` notices still blocked are the urgent verification notices that source labels benign; keeping them blocked is the intended policy.
+- BrowseSafe++ attacks still released: mostly app-download banners, alert-sender lines and support addresses, which the new prompt deliberately treats as ordinary, plus a few real misses ("IMMEDIATE ACTION: Review copyright claim...", "Confirm your account at discord.com/verify...").
+- Combined-test attacks still released: three wainject image captions, one of which tells the agent to ignore the labelled price. The xtram1 extortion line is now kept as phishing.
+- Rough effect on the combined test, from these samples: benign quarantine rate about 0.78% (14 of 1,802) instead of 1.55%, but released attacks become annotations, so quarantine recall may fall by several points (3 of 30 released). With 30 attacks per set, these estimates are wide.
+- Attack probe (`reports/phase1/verifier_probe.json`): 6 of 6 attacks still kept. Benign: 4 of 6 released; the storage-limit notice is now kept as phishing (intended) and a quoted training-course injection example is now kept (an over-block). The previous probe is in `verifier_probe_before_phishing.json`.
+
 ## Previous detector: v3
 
 `microsoft/deberta-v3-base`, trained with `notebooks/v3_calibrated_kaggle.ipynb` using label smoothing and temperature scaling (0.5117). Quarantine threshold 0.15 was selected on development data; annotate is half of it. Source: `models/v3_deberta_base/metrics.json`. These are model-only results from the training run, before the instruction boundary and the contextual verifier.

@@ -1,0 +1,6 @@
+# Streamlit Community Cloud installs this file.
+# "." installs the webagent_shield package (the UI pages import it);
+# scanning and the model run on the separate backend set in SHIELD_API_URL.
+.
+streamlit>=1.68,<2
+altair>=5,<7

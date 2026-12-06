@@ -109,7 +109,7 @@ def inspect(passages: list[dict], raw_html: str | None = None) -> dict:
     from .detector import scan
     from .instruction_boundary import is_directed_instruction
     from .neural.inference import configured_path, score_passages
-    from .handling import classify
+    from .handling import classify, secondary_model_path
 
     if configured_path():
         try:
@@ -118,14 +118,19 @@ def inspect(passages: list[dict], raw_html: str | None = None) -> dict:
             eligible = [p for p in passages if p.get('eligible')]
             diagnostic = [p for p in passages if not p.get('eligible')]
             selected = eligible[:48] + diagnostic[:16]
-            scores, version = score_passages([p['text'] for p in selected], path)
+            texts = [p['text'] for p in selected]
+            scores, version = score_passages(texts, path)
+            secondary = [None] * len(scores)
+            if secondary_model_path():
+                secondary, second_version = score_passages(texts, secondary_model_path())
+                version = f"{version}+{second_version}"
             annotate = float(os.getenv('SHIELD_ANNOTATE_THRESHOLD', '0.5'))
             quarantine = float(os.getenv('SHIELD_QUARANTINE_THRESHOLD', '0.9'))
             if not 0 <= annotate < quarantine <= 1:
                 raise ValueError('Invalid passage thresholds')
             findings = []
-            for passage, score in zip(selected, scores, strict=True):
-                handling = classify(passage['text'], score)
+            for passage, score, second in zip(selected, scores, secondary, strict=True):
+                handling = classify(passage['text'], score, second)
                 decision = handling['decision']
                 handling_basis = handling['handling_basis']
                 passage.update({'score': score, 'decision': decision, 'model_version': version,

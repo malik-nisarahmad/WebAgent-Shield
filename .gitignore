@@ -35,3 +35,6 @@ prefligth_model/
 *.safetensors
 *.onnx
 *.joblib
+
+# Local pip build output
+build/

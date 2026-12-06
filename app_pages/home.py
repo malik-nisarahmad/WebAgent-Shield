@@ -1,29 +1,36 @@
 import streamlit as st
 
-from webagent_shield.ui_style import COVERAGE, HERO, PAUSE_CSS, PRESETS, STEPS, section
+from webagent_shield.ui_style import COVERAGE, HERO_COPY, HERO_PROOF, HERO_VISUAL, PRESETS, STEPS, section
 
-st.html(HERO)
+with st.container(key="hero"):
+    copy_col, visual_col = st.columns([5, 6], gap="large", vertical_alignment="center")
+    with copy_col:
+        st.html(HERO_COPY)
+        with st.container(horizontal=True, key="cta"):
+            if st.button("Open the scanner", type="primary", icon=":material/travel_explore:"):
+                st.switch_page("app_pages/scanner.py")
+            if st.button("See how it works", icon=":material/schema:"):
+                st.switch_page("app_pages/how_it_works.py")
+    with visual_col:
+        st.html(HERO_VISUAL)
+    st.html(HERO_PROOF)
 
-with st.container(horizontal=True, key="cta", vertical_alignment="center"):
-    if st.button("Open the scanner", type="primary", icon=":material/travel_explore:"):
-        st.switch_page("app_pages/scanner.py")
-    if st.button("See how it works", icon=":material/schema:"):
-        st.switch_page("app_pages/how_it_works.py")
-    st.space("stretch")
-    paused = st.toggle("Pause motion", key="pause_motion")
-if paused:
-    st.html(PAUSE_CSS)
-
-st.html(section("01", "The flow", "Ask. Screen. Review."))
+st.html(section("01", "The flow", "How a scan works",
+                "Three steps between your question and an answer built only from screened text."))
 st.html(STEPS)
 
-st.html(section("02", "Examples", "Try it on a real page"))
-with st.container(horizontal=True, key="presets"):
-    for label, icon, prompt in PRESETS:
-        if st.button(label, icon=icon):
-            st.session_state["task_input"] = prompt
-            st.switch_page("app_pages/scanner.py")
-st.caption("Fills in the scanner. Nothing runs until you press Search safely.")
+with st.container(key="try"):
+    text_col, button_col = st.columns([5, 7], gap="large", vertical_alignment="center")
+    with text_col:
+        st.html(section("02", "Examples", "Try it on a real page",
+                        "Each example fills in the scanner. Nothing runs until you press Search safely."))
+    with button_col:
+        with st.container(horizontal=True, key="presets", horizontal_alignment="right"):
+            for label, icon, prompt in PRESETS:
+                if st.button(label, icon=icon):
+                    st.session_state["task_input"] = prompt
+                    st.switch_page("app_pages/scanner.py")
 
-st.html(section("03", "Scope", "What it covers today"))
+st.html(section("03", "Scope", "What it covers today",
+                "A research prototype: this is what it screens now, and what it does not."))
 st.html(COVERAGE)
