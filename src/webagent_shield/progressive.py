@@ -6,6 +6,7 @@ import re
 from collections import defaultdict
 from time import perf_counter
 
+from .extraction import scan_text
 from .neural.inference import (
     configured_path,
     is_contextual_checkpoint,
@@ -74,7 +75,7 @@ async def scan_snapshot(scan, task, background=None):
             prefiltered += 1
             continue
         passage["decision"] = "unscanned"
-        text = passage["text"]
+        text = scan_text(passage)
         key = (text, passage.get("kind", "text"), _neighbor_context(passages, i)) if contextual else text
         groups[key].append(passage)
         first_index.setdefault(key, i)

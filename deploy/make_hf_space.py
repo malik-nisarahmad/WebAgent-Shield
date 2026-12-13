@@ -4,7 +4,7 @@ Usage (from the project root):
     .venv\\Scripts\\python deploy\\make_hf_space.py <output folder>
 
 Copies the Dockerfile and Space README, the package source, pyproject.toml and
-the v4 ONNX model, and writes a .gitattributes that stores large files in Git LFS.
+the v5.1 ONNX model, and writes a .gitattributes that stores large files in Git LFS.
 Never copies .env or API keys.
 """
 import shutil
@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL = Path("models/onnx/v4_deberta_base")
+MODEL = Path("models/onnx/v5_1_deberta_base")
 
 
 def main() -> None:

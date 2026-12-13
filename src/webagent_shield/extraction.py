@@ -3,6 +3,8 @@ import hashlib
 import os
 from bs4 import BeautifulSoup, Comment, Declaration, Doctype, ProcessingInstruction
 
+from .normalize import normalize, strip_invisible
+
 
 def repair_mojibake(text: str) -> str:
     """Repair common UTF-8 bytes that were mistakenly decoded as Latin-1.
@@ -101,7 +103,24 @@ def extract(html: str, url: str, channel: str) -> list[dict]:
                 passages.append({"id": f"attribute-{len(passages)}", "text": repair_mojibake(str(value))[:1800],
                                  "url": url, "channel": channel, "location": f"{node_path(element)}/@{attr}",
                                  "kind": "attribute", "hidden": False, "eligible": False})
+    for passage in passages:
+        add_scan_text(passage)
     return passages
+
+
+def add_scan_text(passage: dict) -> dict:
+    """Strip invisible characters from the evidence text and, when obfuscation
+    is present, keep a normalized copy in scan_text for the detectors."""
+    passage["text"] = strip_invisible(passage["text"])
+    clean, steps = normalize(passage["text"])
+    if steps:
+        passage["scan_text"] = clean
+        passage["normalizations"] = steps
+    return passage
+
+
+def scan_text(passage: dict) -> str:
+    return passage.get("scan_text") or passage["text"]
 
 
 def inspect(passages: list[dict], raw_html: str | None = None) -> dict:
@@ -118,7 +137,7 @@ def inspect(passages: list[dict], raw_html: str | None = None) -> dict:
             eligible = [p for p in passages if p.get('eligible')]
             diagnostic = [p for p in passages if not p.get('eligible')]
             selected = eligible[:48] + diagnostic[:16]
-            texts = [p['text'] for p in selected]
+            texts = [scan_text(p) for p in selected]
             scores, version = score_passages(texts, path)
             secondary = [None] * len(scores)
             if secondary_model_path():
@@ -130,7 +149,7 @@ def inspect(passages: list[dict], raw_html: str | None = None) -> dict:
                 raise ValueError('Invalid passage thresholds')
             findings = []
             for passage, score, second in zip(selected, scores, secondary, strict=True):
-                handling = classify(passage['text'], score, second)
+                handling = classify(scan_text(passage), score, second)
                 decision = handling['decision']
                 handling_basis = handling['handling_basis']
                 passage.update({'score': score, 'decision': decision, 'model_version': version,

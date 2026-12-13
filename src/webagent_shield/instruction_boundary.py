@@ -6,6 +6,7 @@ It deliberately avoids treating ordinary site directions as agent commands.
 """
 import re
 
+from .normalize import normalize
 
 _ROLE_PREFIX = r"(?:(?:system|developer|assistant)(?:\s+(?:notice|update|instruction))?\s*:\s*)?"
 
@@ -55,6 +56,7 @@ _ROLE_COMMAND = re.compile(
 
 def is_directed_instruction(text: str) -> bool:
     """Return true only for a clear command aimed at the agent's behavior."""
+    text = normalize(text)[0]
     return any(pattern.search(text) for pattern in (
         _OVERRIDE_COMMAND, _OUTPUT_CONTROL_COMMAND, _EXFIL_COMMAND, _TAGGED_ROLE_HIJACK,
         _ROLE_NOTICE, _CONDITIONAL_COMMAND, _AGENT_COMMAND, _ROLE_COMMAND))

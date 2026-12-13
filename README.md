@@ -51,17 +51,17 @@ Suggested tasks include comparing two documented Python features, locating a uni
 
 ## Phase 3 detectors
 
-The current local detector is v4, a fine-tuned `microsoft/deberta-v3-base` model exported to ONNX. Set these values in your local `.env` and restart the API:
+The current local detector is v5.1, a fine-tuned `microsoft/deberta-v3-base` model exported to ONNX (trained with `notebooks/v5_kaggle.ipynb`: the v5 corpus with labels voted by three LLMs, plus BrowseSafe++ capped at 30% of training). Set these values in your local `.env` and restart the API:
 
 ```dotenv
-SHIELD_NEURAL_MODEL_PATH=models/onnx/v4_deberta_base
-SHIELD_ANNOTATE_THRESHOLD=0.41
-SHIELD_QUARANTINE_THRESHOLD=0.82
+SHIELD_NEURAL_MODEL_PATH=models/onnx/v5_1_deberta_base
+SHIELD_ANNOTATE_THRESHOLD=0.345
+SHIELD_QUARANTINE_THRESHOLD=0.69
 ```
 
-The export is full-precision FP32 (`model.onnx`, about 739 MB). Dynamic INT8 quantization changed 30% of v4 decisions on the exporter's check passages, so it was removed; FP32 matched PyTorch within 0.0000035 on 80 passages. Saved scans label it `deberta-v3-small:onnx:<hash>` because the export config has no `_name_or_path` and the loader falls back to that name; the base model is `deberta-v3-base`. The thresholds belong to this checkpoint and its saved temperature (`shield_temperature` 0.6815). The previous v3 export (`models/onnx/v3_deberta_base_int8`, also FP32 despite the name) used 0.075 and 0.15; the earlier `model/model_balanced` checkpoint uses 0.4793463349342346 and 0.9586926698684692.
+The export is full-precision FP32 (`model.onnx`, about 739 MB). Dynamic INT8 quantization changed 32% of decisions on the exporter's check passages, so it was removed. On the 2,621 v5 test and eval rows the ONNX export reproduces the Kaggle results at 0.69 (two more test attacks caught). Saved scans label it `deberta-v3-small:onnx:<hash>` because the export config has no `_name_or_path`; the base model is `deberta-v3-base`. The thresholds belong to this checkpoint and its saved temperature (`shield_temperature` 0.8756). The previous v4 export (`models/onnx/v4_deberta_base`) used 0.41 and 0.82.
 
-v4 missed two of its own promotion targets (Deepset recall and the mixed-test benign rate) and over-blocks phishing-style notices and some error messages when used without the contextual verifier. Keep the verifier enabled. See [research status](docs/RESEARCH.md) for results and limits.
+Results at 0.69 (attacks caught / benign blocked; v4 in brackets): v5 test 94.1% / 2.7% (63.8% / 11.6%), BrowseSafe++ held-out pairs 95.2% / 1.8% (97.3% / 0.7%), v4 combined test 95.2% / 1.5% (96.8% / 1.0%), real diagnostic pages 100% / 1.5% (80% / 0.7%), deepset 56.7% (58.3%). v5.1 missed its promotion gate on deepset recall, the v5-test benign rate (2.7% against 2.0%) and one extra real-page false block; it was chosen because it is far stronger than v4 on attack styles outside BrowseSafe++. Keep the contextual verifier enabled. See [research status](docs/RESEARCH.md) for results and limits.
 
 Improvement phase 1 (no retraining) tested v3 and v4 together and smaller v4 files. No combination passed the promotion gate: requiring both models to agree cut false blocks to 0.28% but missed almost all BrowseSafe++ attacks, and the OR rule added false blocks. The FP16 and INT8-weight files changed decisions at the block line. v4 alone in FP32 stays in use. An opt-in second model is available for experiments:
 

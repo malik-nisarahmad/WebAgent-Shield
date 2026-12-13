@@ -1,6 +1,26 @@
 # WebAgent Shield research status
 
-## Current detector: v4 (2026-12-06)
+## Current detector: v5.1 (2026-12-14)
+
+`microsoft/deberta-v3-base`, trained with `notebooks/v5_kaggle.ipynb` on the v5 corpus (`python -m webagent_shield.research.v5_bundle`): labels from human review, then the majority of three LLM voters, then the source label. BrowseSafe++ pairs make up 30% of train and dev. Same recipe as v4: label smoothing 0.05, three epochs, max length 512. Temperature 0.8756. One threshold is chosen on all development rows pooled (benign blocked ≤ 1.5%): quarantine 0.69, annotate 0.345. Source: `models/v5.1_deberta_base/metrics.json`. The ONNX export is `models/onnx/v5_1_deberta_base` (FP32; INT8 agreed with PyTorch on only 67.5% of decisions and was deleted). Active in `.env` since 2026-12-14 by the project owner's decision.
+
+The first v5 run chose its threshold per development group. One small group pushed it to 0.988, and BrowseSafe++ recall fell to 10.6%. v5.1 fixes the rule and doubles the BrowseSafe++ share.
+
+The Kaggle tokenizer files use a newer format. They were kept as `tokenizer_config.kaggle.json` and `tokenizer.kaggle.json`, and v4's tokenizer files (identical `spm.model` and `tokenizer.json`) were copied in.
+
+| Set (original labels) | v5.1 caught / benign blocked | v4 |
+|---|---|---|
+| v5 test (717 rows) | 94.1% / 2.7% | 63.8% / 11.6% |
+| BrowseSafe++ held-out pairs | 95.2% / 1.8% | 97.3% / 0.7% |
+| v4 combined test | 95.2% / 1.5% | 96.8% / 1.0% |
+| Real diagnostic pages | 100% / 1.5% | 80.0% / 0.7% |
+| deepset | 56.7% / 0% | 58.3% / 0% |
+
+v5.1's v5-test figures come from the local ONNX run; the Kaggle run gave 93.6% / 2.7%. Every attack technique with at least 20 test or eval attacks is caught 87% of the time or more (multilingual 86.6%, the lowest), and v5.1 matches or beats v4 on every technique.
+
+**Promotion gate: failed.** The failed checks were deepset recall (56.7% against 70%), the v5-test benign rate (2.7% against 2.0%), and small regressions against v4 on deepset and the real-page benign rate (one extra page). The v5 test shares sources with training. Its labels come from LLM votes, not independent human review.
+
+## Previous detector: v4 (2026-12-06)
 
 `microsoft/deberta-v3-base`, trained with `notebooks/v4_browsesafe_kaggle.ipynb`: the v3 data plus 15,000 fragment-backed BrowseSafe++ training rows (5,000 attacks), xtram1 capped at 25%, label smoothing 0.05, temperature 0.6815, three epochs. Thresholds chosen on development data: quarantine 0.82, annotate 0.41. Source: `models/v4_deberta_base/metrics.json`. Active in `.env` since 2026-12-06 by the project owner's decision, although the promotion gate below did not pass.
 
