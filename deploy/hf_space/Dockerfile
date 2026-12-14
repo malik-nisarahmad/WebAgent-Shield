@@ -12,7 +12,7 @@ WORKDIR /app
 # ONNX Runtime + tokenizer for the DeBERTa model, Chromium for page rendering.
 COPY pyproject.toml ./
 COPY src ./src
-RUN pip install ".[onnx]" "transformers>=4.51,<5" "sentencepiece>=0.2,<1" "numpy>=2,<3" \
+RUN pip install ".[onnx,files]" "transformers>=4.51,<5" "sentencepiece>=0.2,<1" "numpy>=2,<3" \
  && python -m playwright install --with-deps chromium
 
 # The fine-tuned v5.1 model (stored with Git LFS in the Space repo).

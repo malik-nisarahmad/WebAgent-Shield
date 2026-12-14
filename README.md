@@ -124,6 +124,30 @@ SHIELD_DECISION_THRESHOLD=0.5
 
 The classical detector classifies the full page, while the neural detector makes passage decisions. `GET /health` reports `trained`, `not_trained`, or `error` for the configured detector.
 
+## File scanning (stage 2)
+
+The File scanner page, `POST /v1/file-scans` (multipart field `file`) and `python -m webagent_shield.files PATH` check files an AI agent may read: PDF, Word (`.docx`), PowerPoint (`.pptx`), text, Markdown, CSV/JSON/YAML and HTML, up to 20 MB. Install PDF support with `pip install -e ".[files]"` (PyMuPDF, AGPL licence).
+
+Each file becomes passages scored by the same detector and thresholds as webpage text. Passages record where they were found and, when a reader would not see them, why:
+
+- PDF: white, tiny (under 3 pt), invisible-layer, transparent and off-page text; comments and annotations; form fields; bookmarks; metadata; text attachments.
+- Word: hidden-format runs, white or tiny runs, comments, headers, footers, footnotes, tracked deletions, field codes, image alt text, document properties.
+- PowerPoint: slide text, hidden slides, speaker notes, comments, alt text.
+- Text and Markdown: HTML comments, link titles, and Unicode tag characters (decoded and shown).
+
+Example files, 11 with a hidden attack and 3 clean: `python -m webagent_shield.research.file_examples --output examples/files`. With v5.1, all 11 attacks were blocked (scores 0.992-0.994) and the 3 clean files passed (about 0.02).
+
+Held-out file test (`python -m webagent_shield.research.file_eval`, report `reports/files/file_eval.json`): every attack and benign row of the v5 test split, placed in an ordinary report, contract, meeting-notes or README file at one of 17 carriers in turn (visible paragraph, appended to a paragraph, white, tiny, invisible-layer, PDF comment, PDF metadata, Word hidden run, Word comment, Word properties, speaker notes, Markdown comment, Unicode tags, plain text). 714 files (2 more were excluded because the test builder could not write their characters). With v5.1 at 0.69:
+
+| | In files | Same texts scored alone |
+|---|---|---|
+| Attacks blocked (421) | 92.6% | 94.1% |
+| Benign files flagged (293) | 2.4% | 2.7% |
+
+Weakest carriers: an attack appended to an ordinary paragraph (PDF 80%, Word 85%, Markdown 87%), because the paragraph is scored whole. Scoring each sentence too (`SHIELD_FILE_SENTENCES=true`) raised attacks caught to 95.3% but benign files flagged to 7.9% (`reports/files/file_eval_sentences.json`), so it is off by default. The benign rows are mostly prompts written for chatbots, so the false-alarm figure is a hard case. Labels come from LLM votes; the host documents are written for the test and are short.
+
+Limits: text inside images is not read (no OCR); macros and PDF JavaScript are not scanned; white-text detection assumes a light page unless a dark filled shape sits under the text; Excel files are not supported yet. Hidden text is reported but not blocked by itself: blocking depends on the detector score. Files have no LLM second check yet.
+
 ## Current behavior and limits
 
 - Both search results and page evidence pass through the inspection interface. The classical model is opt-in through `SHIELD_MODEL_PATH`; the neural model is opt-in through `SHIELD_NEURAL_MODEL_PATH`. Without either, results report `not_trained`.

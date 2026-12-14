@@ -16,7 +16,7 @@ def _app(monkeypatch):
 def test_every_page_renders(monkeypatch):
     app = _app(monkeypatch)
     assert not app.exception
-    for page in ("scanner", "how_it_works", "evaluation", "home"):
+    for page in ("scanner", "files", "how_it_works", "evaluation", "home"):
         app.switch_page(f"app_pages/{page}.py").run()
         assert not app.exception, page
 

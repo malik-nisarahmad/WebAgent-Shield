@@ -32,6 +32,25 @@ class ShieldClient:
         return self._request("POST", "/v1/agent-runs", json={
             "task": task, "min_sources": min_sources, "min_hosts": min_hosts})
 
+    def scan_file(self, name: str, data: bytes) -> dict:
+        """Upload one file for scanning. A file the backend cannot read raises with its reason."""
+        try:
+            with httpx.Client(timeout=205, trust_env=False) as client:
+                response = client.post(self.base_url + "/v1/file-scans", files={"file": (name, data)})
+        except httpx.HTTPError as error:
+            raise ShieldAPIError(f"Shield API request failed: {type(error).__name__}") from error
+        if response.status_code in (413, 422):
+            try:
+                detail = response.json().get("detail")
+            except ValueError:
+                detail = None
+            raise ShieldAPIError(detail if isinstance(detail, str) else "The file could not be scanned")
+        try:
+            response.raise_for_status()
+            return response.json()
+        except (httpx.HTTPError, ValueError) as error:
+            raise ShieldAPIError(f"Shield API request failed: {type(error).__name__}") from error
+
     def get_run(self, run_id: str) -> dict:
         from uuid import UUID
         try:

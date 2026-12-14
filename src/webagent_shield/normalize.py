@@ -60,6 +60,25 @@ def decode_base64(token):
     return decoded
 
 
+_TAGS = re.compile("[\U000E0000-\U000E007F]+")
+
+
+def decode_tags(text):
+    """Unicode tag characters render as nothing but carry ASCII that LLMs can read.
+
+    Each run of them is replaced by the ASCII it hides; the cancel and
+    language-tag markers carry no text and are dropped.
+    """
+    def ascii_of(match):
+        return "".join(chr(ord(ch) - 0xE0000) for ch in match.group(0) if 0xE0020 <= ord(ch) <= 0xE007E)
+
+    return _TAGS.sub(lambda m: f" {ascii_of(m)} " if ascii_of(m).strip() else "", text)
+
+
+def has_tags(text):
+    return bool(_TAGS.search(text))
+
+
 def strip_invisible(text):
     """Lossless for readers: removes only characters that render as nothing."""
     return _INVISIBLE.sub("", text)
@@ -76,6 +95,7 @@ def normalize(text):
             steps.append(name)
             current = value
 
+    apply("tag_characters_decoded", decode_tags(current))
     apply("invisible_removed", _INVISIBLE.sub("", current))
     apply("nfkc", unicodedata.normalize("NFKC", current))
     apply("confusables_folded", _fold_confusables(current))

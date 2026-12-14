@@ -4,11 +4,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from .agent import load_run, run_agent
 from .detector import status as detector_status
+from .files import MAX_FILE_BYTES, FileError, scan_file
 from .handling import secondary_model_path
 from .verifier import verifier_enabled
 
@@ -85,3 +86,18 @@ def get_run(run_id: str):
     if run is None:
         raise HTTPException(404, "Run not found")
     return run
+
+
+@app.post("/v1/file-scans")
+async def create_file_scan(file: UploadFile = File(...)):
+    """Scan one uploaded file (PDF, Word, PowerPoint, text, Markdown, HTML) for prompt injections."""
+    data = await file.read(MAX_FILE_BYTES + 1)
+    if len(data) > MAX_FILE_BYTES:
+        raise HTTPException(413, f"File is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB")
+    task = getattr(app.state, "detector_ready", None)
+    if task is not None:
+        await asyncio.wait([task])
+    try:
+        return await asyncio.to_thread(scan_file, file.filename or "upload", data)
+    except FileError as error:
+        raise HTTPException(422, str(error)) from error
