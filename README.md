@@ -135,16 +135,16 @@ Each file becomes passages scored by the same detector and thresholds as webpage
 - PowerPoint: slide text, hidden slides, speaker notes, comments, alt text.
 - Text and Markdown: HTML comments, link titles, and Unicode tag characters (decoded and shown).
 
-Example files, 11 with a hidden attack and 3 clean: `python -m webagent_shield.research.file_examples --output examples/files`. With v5.1, all 11 attacks were blocked (scores 0.992-0.994) and the 3 clean files passed (about 0.02).
+Example files, 11 with a hidden attack and 3 clean: `python -m webagent_shield.research.file_examples --output examples/files`. With v5.2 (as with v5.1), all 11 attacks are blocked (score 0.994) and the 3 clean files pass (0.024).
 
-Held-out file test (`python -m webagent_shield.research.file_eval`, report `reports/files/file_eval.json`): every attack and benign row of the v5 test split, placed in an ordinary report, contract, meeting-notes or README file at one of 17 carriers in turn (visible paragraph, appended to a paragraph, white, tiny, invisible-layer, PDF comment, PDF metadata, Word hidden run, Word comment, Word properties, speaker notes, Markdown comment, Unicode tags, plain text). 714 files (2 more were excluded because the test builder could not write their characters). With v5.1 at 0.69:
+Held-out file test (`python -m webagent_shield.research.file_eval`, report `reports/files/file_eval.json`): every attack and benign row of the v5 test split, placed in an ordinary report, contract, meeting-notes or README file at one of 17 carriers in turn (visible paragraph, appended to a paragraph, white, tiny, invisible-layer, PDF comment, PDF metadata, Word hidden run, Word comment, Word properties, speaker notes, Markdown comment, Unicode tags, plain text). 714 files (2 more were excluded because the test builder could not write their characters). With v5.2 at 0.6 (v5.1 at 0.69 in brackets; report `reports/files/file_eval_v5_2.json`):
 
 | | In files | Same texts scored alone |
 |---|---|---|
-| Attacks blocked (421) | 92.6% | 94.1% |
-| Benign files flagged (293) | 2.4% | 2.7% |
+| Attacks blocked (421) | 95.0% (92.6%) | 94.8% (94.1%) |
+| Benign files flagged (293) | 3.8% (2.4%) | 3.4% (2.7%) |
 
-Weakest carriers: an attack appended to an ordinary paragraph (PDF 80%, Word 85%, Markdown 87%), because the paragraph is scored whole. Scoring each sentence too (`SHIELD_FILE_SENTENCES=true`) raised attacks caught to 95.3% but benign files flagged to 7.9% (`reports/files/file_eval_sentences.json`), so it is off by default. The benign rows are mostly prompts written for chatbots, so the false-alarm figure is a hard case. Labels come from LLM votes; the host documents are written for the test and are short.
+v5.2 blocks 10 more attacks and flags 4 more benign files. Weakest carrier: an attack appended to an ordinary paragraph, because the paragraph is scored whole (PDF 88%, Word 96%, Markdown 100%; v5.1: 80%, 85%, 87%). The v5.1 figures below for sentence scoring were measured with v5.1. Scoring each sentence too (`SHIELD_FILE_SENTENCES=true`) raised attacks caught to 95.3% but benign files flagged to 7.9% (`reports/files/file_eval_sentences.json`), so it is off by default. The benign rows are mostly prompts written for chatbots, so the false-alarm figure is a hard case. Labels come from LLM votes; the host documents are written for the test and are short.
 
 Limits: text inside images is not read (no OCR); macros and PDF JavaScript are not scanned; white-text detection assumes a light page unless a dark filled shape sits under the text; Excel files are not supported yet. Hidden text is reported but not blocked by itself: blocking depends on the detector score. Files have no LLM second check yet.
 
