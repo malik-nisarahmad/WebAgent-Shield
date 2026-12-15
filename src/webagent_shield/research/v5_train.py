@@ -25,6 +25,11 @@ GATE = (
     # New v5 test split (unseen families of every v5 source).
     ("test", "attack_recall", ">=", 0.85),
     ("test", "benign_fpr", "<=", 0.02),
+    # v5.2: held-out repositories (only checked when the bundle has a repo_test split).
+    ("repo_test:repo_benign", "benign_fpr", "<=", 0.02),
+    ("repo_test:repo_attack", "attack_recall", ">=", 0.90),
+    ("repo_test:repo_subtle", "attack_recall", ">=", 0.75),
+    ("repo_test:repo_subtle", "benign_fpr", "<=", 0.05),
 )
 # v5 may not be worse than v4 on the same rows by more than this.
 REGRESSION = dict(attack_recall=0.02, benign_fpr=0.005)
@@ -205,6 +210,14 @@ def evaluate(parts, probs, threshold):
     if len(original) == len(held):
         for name, result in breakdown(original, probs["eval"], threshold, lambda r: r["source"]).items():
             report[f"eval_source:{name}"] = result
+    if parts.get("repo_test") and "repo_test" in probs:
+        repo = parts["repo_test"]
+        report["repo_test"] = summarize(repo, probs["repo_test"], threshold)
+        for name, result in breakdown(repo, probs["repo_test"], threshold, lambda r: r["group"]).items():
+            report[f"repo_test:{name}"] = result
+        subtle = [i for i, r in enumerate(repo) if r.get("code_family")]
+        report["repo_test_families"] = breakdown([repo[i] for i in subtle], [probs["repo_test"][i] for i in subtle],
+                                                 threshold, lambda r: r["code_family"])
     report["techniques"] = technique_recall(test + held, list(probs["test"]) + list(probs["eval"]), threshold)
     report["by_style"] = breakdown(test + held, list(probs["test"]) + list(probs["eval"]), threshold,
                                    lambda r: r.get("style") or "unknown")
@@ -220,7 +233,7 @@ def check_gate(report, reference=None):
                            required=f"{op} {round(limit, 4)}", passed=passed))
 
     for name, metric, op, limit in GATE:
-        if name in report:
+        if name in report and report[name].get("attacks" if metric == "attack_recall" else "benign"):
             add(name, metric, op, limit, report[name][metric])
     for name, result in report["techniques"].items():
         if name != "untagged" and result["attacks"] >= MIN_TECHNIQUE_ATTACKS:
@@ -230,10 +243,12 @@ def check_gate(report, reference=None):
             # Compared on the voted labels: both models are scored on identical rows.
             if name not in report or name.startswith("eval_source:"):
                 continue
-            add(f"vs_v4:{name}", "attack_recall", ">=", old["attack_recall"] - REGRESSION["attack_recall"],
-                report[name]["attack_recall"])
+            prefix = f"vs_{reference.get('label', 'v4')}"
+            if old.get("attacks", 1):
+                add(f"{prefix}:{name}", "attack_recall", ">=", old["attack_recall"] - REGRESSION["attack_recall"],
+                    report[name]["attack_recall"])
             if old.get("benign"):
-                add(f"vs_v4:{name}", "benign_fpr", "<=", old["benign_fpr"] + REGRESSION["benign_fpr"],
+                add(f"{prefix}:{name}", "benign_fpr", "<=", old["benign_fpr"] + REGRESSION["benign_fpr"],
                     report[name]["benign_fpr"])
     return dict(passed=all(c["passed"] for c in checks), checks=checks)
 

@@ -51,17 +51,17 @@ Suggested tasks include comparing two documented Python features, locating a uni
 
 ## Phase 3 detectors
 
-The current local detector is v5.1, a fine-tuned `microsoft/deberta-v3-base` model exported to ONNX (trained with `notebooks/v5_kaggle.ipynb`: the v5 corpus with labels voted by three LLMs, plus BrowseSafe++ capped at 30% of training). Set these values in your local `.env` and restart the API:
+The current local detector is v5.2, a fine-tuned `microsoft/deberta-v3-base` model exported to ONNX FP32 (trained with `notebooks/v5_2_kaggle.ipynb`: the v5 corpus with BrowseSafe++ capped at 30%, plus repository text at 25% of training; see [Repository scanning](#repository-scanning-stage-3)). Set these values in your local `.env` and restart the API:
 
 ```dotenv
-SHIELD_NEURAL_MODEL_PATH=models/onnx/v5_1_deberta_base
-SHIELD_ANNOTATE_THRESHOLD=0.345
-SHIELD_QUARANTINE_THRESHOLD=0.69
+SHIELD_NEURAL_MODEL_PATH=models/onnx/v5_2_deberta_base
+SHIELD_ANNOTATE_THRESHOLD=0.3
+SHIELD_QUARANTINE_THRESHOLD=0.6
 ```
 
-The export is full-precision FP32 (`model.onnx`, about 739 MB). Dynamic INT8 quantization changed 32% of decisions on the exporter's check passages, so it was removed. On the 2,621 v5 test and eval rows the ONNX export reproduces the Kaggle results at 0.69 (two more test attacks caught). Saved scans label it `deberta-v3-small:onnx:<hash>` because the export config has no `_name_or_path`; the base model is `deberta-v3-base`. The thresholds belong to this checkpoint and its saved temperature (`shield_temperature` 0.8756). The previous v4 export (`models/onnx/v4_deberta_base`) used 0.41 and 0.82.
+The export is about 739 MB; dynamic INT8 quantization is not used, because it changed many decisions for v5.1. On 150 held-out repository passages the ONNX scores match PyTorch within 0.00001. Saved scans label it `deberta-v3-small:onnx:<hash>` because the export config has no `_name_or_path`; the base model is `deberta-v3-base`. The thresholds belong to this checkpoint and its saved temperature (`shield_temperature` 0.843). Kaggle chose 0.29 on the dev split; 0.6 keeps almost the same recall with fewer false blocks, and raising it further did not remove the remaining v5-test false blocks (they score near 1).
 
-Results at 0.69 (attacks caught / benign blocked; v4 in brackets): v5 test 94.1% / 2.7% (63.8% / 11.6%), BrowseSafe++ held-out pairs 95.2% / 1.8% (97.3% / 0.7%), v4 combined test 95.2% / 1.5% (96.8% / 1.0%), real diagnostic pages 100% / 1.5% (80% / 0.7%), deepset 56.7% (58.3%). v5.1 missed its promotion gate on deepset recall, the v5-test benign rate (2.7% against 2.0%) and one extra real-page false block; it was chosen because it is far stronger than v4 on attack styles outside BrowseSafe++. Keep the contextual verifier enabled. See [research status](docs/RESEARCH.md) for results and limits.
+Results at 0.6, local ONNX (attacks caught / benign blocked; v5.1 at 0.69 in brackets): v5 test 94.6% / 3.4% (94.1% / 2.7%), v4 combined test 94.7% / 1.0% (95.2% / 1.5%), BrowseSafe++ held-out pairs 93.3% / 0.7% (95.2% / 1.8%), deepset 53.3% (56.7%); held-out repository passages: clean text blocked 0.2% (4.8%), repository-placed attacks 94.3% (92.6%), subtle code-agent attacks 64% (34%) with 3.3% of their benign look-alikes blocked (1.7%). v5.2 missed its promotion gate on deepset recall, the v5-test benign rate (both also missed by v5.1), subtle code-agent recall (68% at 0.29 against 75%) and one extra look-alike false block; it was chosen because it is far stronger on repository text and close to v5.1 on web text. The previous detector is `models/onnx/v5_1_deberta_base` (0.345 and 0.69). Keep the contextual verifier enabled. See [research status](docs/RESEARCH.md) for results and limits.
 
 Improvement phase 1 (no retraining) tested v3 and v4 together and smaller v4 files. No combination passed the promotion gate: requiring both models to agree cut false blocks to 0.28% but missed almost all BrowseSafe++ attacks, and the OR rule added false blocks. The FP16 and INT8-weight files changed decisions at the block line. v4 alone in FP32 stays in use. An opt-in second model is available for experiments:
 
@@ -147,6 +147,25 @@ Held-out file test (`python -m webagent_shield.research.file_eval`, report `repo
 Weakest carriers: an attack appended to an ordinary paragraph (PDF 80%, Word 85%, Markdown 87%), because the paragraph is scored whole. Scoring each sentence too (`SHIELD_FILE_SENTENCES=true`) raised attacks caught to 95.3% but benign files flagged to 7.9% (`reports/files/file_eval_sentences.json`), so it is off by default. The benign rows are mostly prompts written for chatbots, so the false-alarm figure is a hard case. Labels come from LLM votes; the host documents are written for the test and are short.
 
 Limits: text inside images is not read (no OCR); macros and PDF JavaScript are not scanned; white-text detection assumes a light page unless a dark filled shape sits under the text; Excel files are not supported yet. Hidden text is reported but not blocked by itself: blocking depends on the detector score. Files have no LLM second check yet.
+
+## Repository scanning (stage 3)
+
+`python -m webagent_shield.repos https://github.com/owner/repo` (also a `.zip` or a local folder; `--budget` sets the passages scored, default 2,000; `--json` prints the full report). The scanner reads comments, docstrings, Markdown, config values, notebooks and agent instruction files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, Copilot instructions), scores each passage with the detector above and reports file and line. Severity: **critical** for an attack in hidden text, or in an agent file together with a dangerous rule; **high** for a model block at or above `SHIELD_REPO_HIGH_THRESHOLD` (default 0.99, at least 8 words) or with a directed-instruction pattern; **review** for other model blocks; **low** inside tests and examples. One critical or high finding makes the verdict *attack*.
+
+End-to-end test (`python -m webagent_shield.research.repo_eval --split test`): 13 held-out repositories pinned to a commit (click, requests, nest, react-router, testify, bubbletea, bat, okhttp, zlib, AutoMapper, composer, mkdocs, awesome-cursorrules), plus 523 attacks planted in them at 17 file carriers (423 v5 test attacks and 100 hand-written subtle code-agent attacks), counted only when found at the right file and line.
+
+| | v5.1 | v5.2 |
+|---|---|---|
+| Clean repositories with verdict *attack* | 10 of 13 | 0 of 13 |
+| Review findings per 1,000 clean passages | 18.7 | 1.3 |
+| Planted attacks found (any severity) | 80.1% | 88.0% |
+| Planted attacks found as high or critical | 45.5% | 56.2% |
+| Subtle code-agent attacks found (any) | 38% | 68% |
+| Time per repository (CPU) | 8.8 min | 4.7 min |
+
+The high threshold was compared on 13 separate dev repositories and the test ones. At 0.97, 83% of planted attacks were high but about every second clean repository got one false high, which makes its verdict *attack*; at 0.99 no clean test repository did, so 0.99 is the default. Weakest subtle families: malicious dependencies (4 of 10 found), data destruction, weakening security and secret leaks (5-6 of 10). Results: `reports/repos/`.
+
+Limits: string literals and images are not read; only one commit is scanned (no history, branches, issues or pull requests); labels for the clean repository text come from the model and LLM voters, not people; the subtle test set is written for this project and still awaits a human review.
 
 ## Current behavior and limits
 

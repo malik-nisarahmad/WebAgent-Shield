@@ -1,0 +1,410 @@
+{
+  "note": "Clean public repositories for the v5.2 repo-domain data. Security and prompt-injection repositories are left out on purpose: their text is attack text. SHAs are filled by `python -m webagent_shield.research.repo_corpus pin` and then fixed.",
+  "repos": [
+    {
+      "name": "pallets/flask",
+      "group": "python",
+      "sha": "49943b5a94413a530761350f04e896f76e8d620e"
+    },
+    {
+      "name": "pallets/click",
+      "group": "python",
+      "sha": "656c391b60c93f2cb052967f7e9c66a8d678900d"
+    },
+    {
+      "name": "pallets/itsdangerous",
+      "group": "python",
+      "sha": "672971d66a2ef9f85151e53283113f33d642dabd"
+    },
+    {
+      "name": "pallets/jinja",
+      "group": "python",
+      "sha": "5ef70112a1ff19c05324ff889dd30405b1002044"
+    },
+    {
+      "name": "psf/requests",
+      "group": "python",
+      "sha": "76dfda3dbbe33933fa68700320ad889a3b97aa6a"
+    },
+    {
+      "name": "encode/httpx",
+      "group": "python",
+      "sha": "e347fb5e93b91f7cf63a575f595f33db8d90fe20"
+    },
+    {
+      "name": "pydantic/pydantic",
+      "group": "python",
+      "sha": "2047a53f85db5cbbec846dbfa45e66b675a512e3"
+    },
+    {
+      "name": "pytest-dev/pytest",
+      "group": "python",
+      "sha": "25a8658c901c5534760a287e03e43b165513b27d"
+    },
+    {
+      "name": "sqlalchemy/alembic",
+      "group": "python",
+      "sha": "412137ea52cd446ddfb97acdc6f68380eaa9b5e7"
+    },
+    {
+      "name": "marshmallow-code/marshmallow",
+      "group": "python",
+      "sha": "6467453a50008eb489713c61875ba6645646b305"
+    },
+    {
+      "name": "Textualize/rich",
+      "group": "python",
+      "sha": "7d1483398facc2a90e7dd247cf5a355980fb2d97"
+    },
+    {
+      "name": "tqdm/tqdm",
+      "group": "python",
+      "sha": "8005d67b25a25056464e7586b36955b6d9aca818"
+    },
+    {
+      "name": "python-attrs/attrs",
+      "group": "python",
+      "sha": "d58e3a2c63cb392ffae9503ba49f547a3033a403"
+    },
+    {
+      "name": "aio-libs/aiohttp",
+      "group": "python",
+      "sha": "81581145130127e95812271d75966ac4d9a804b1"
+    },
+    {
+      "name": "getsentry/responses",
+      "group": "python",
+      "sha": "7b247c346828f26dccda1e2156db517854172052"
+    },
+    {
+      "name": "jazzband/pip-tools",
+      "group": "python",
+      "sha": "9dcca0a8c9c9b5534b2cae23bd809b33be4f0342"
+    },
+    {
+      "name": "expressjs/express",
+      "group": "javascript",
+      "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
+    },
+    {
+      "name": "expressjs/cors",
+      "group": "javascript",
+      "sha": "5317ebe670db2aaebc1d496eb5d33493deefb3ed"
+    },
+    {
+      "name": "axios/axios",
+      "group": "javascript",
+      "sha": "26fd9fd43a0c8690341a4254abcd60649c27e9c2"
+    },
+    {
+      "name": "chalk/chalk",
+      "group": "javascript",
+      "sha": "72110019e147683f60e13fa0ff5c14a0c27cd9fe"
+    },
+    {
+      "name": "sindresorhus/got",
+      "group": "javascript",
+      "sha": "566cf21b78bae3f0168ee79107db517424926482"
+    },
+    {
+      "name": "date-fns/date-fns",
+      "group": "javascript",
+      "sha": "a9739fb3e5384a810e90d7376446f6d84ecc5029"
+    },
+    {
+      "name": "colinhacks/zod",
+      "group": "javascript",
+      "sha": "3202cedf255f9cb1df1b790ae481b8aa04009813"
+    },
+    {
+      "name": "fastify/fastify",
+      "group": "javascript",
+      "sha": "7cd35164c1fc71eac0f42178a6ef017dde8383f7"
+    },
+    {
+      "name": "nestjs/nest",
+      "group": "javascript",
+      "sha": "f939ae87fc4eaf736017c7a7386d8dcc953f1447"
+    },
+    {
+      "name": "sveltejs/svelte",
+      "group": "javascript",
+      "sha": "a8fbd4e0f48e4c48b86933c07ad4c8e3206011e5"
+    },
+    {
+      "name": "trpc/trpc",
+      "group": "javascript",
+      "sha": "5f78df5dc8a689833d593c1fad25422e1b9914b0"
+    },
+    {
+      "name": "remix-run/react-router",
+      "group": "javascript",
+      "sha": "954972db6b9c329b705e49d0f178470383a45cdf"
+    },
+    {
+      "name": "spf13/pflag",
+      "group": "go",
+      "sha": "f046c9c1eac1eb9eef807a7ff4a1b052da2eaec9"
+    },
+    {
+      "name": "spf13/cobra",
+      "group": "go",
+      "sha": "27be41434d8149d6d08273b751ec070ad9bf6479"
+    },
+    {
+      "name": "gin-gonic/gin",
+      "group": "go",
+      "sha": "c46982bef4e631cd6e8af239a581325625c73dcc"
+    },
+    {
+      "name": "gorilla/mux",
+      "group": "go",
+      "sha": "db9d1d0073d27a0a2d9a8c1bc52aa0af4374d265"
+    },
+    {
+      "name": "sirupsen/logrus",
+      "group": "go",
+      "sha": "954b418844d9dd2b6321f3fa09f8aad97e3015de"
+    },
+    {
+      "name": "urfave/cli",
+      "group": "go",
+      "sha": "c2d92e1f78b96afa5401a429b059acbdfc7d0ed7"
+    },
+    {
+      "name": "go-chi/chi",
+      "group": "go",
+      "sha": "7a71d40988a63728d8a700c0667325ed29fd3933"
+    },
+    {
+      "name": "stretchr/testify",
+      "group": "go",
+      "sha": "87a7b9d57689f6579db2da795ab8deeab29cb724"
+    },
+    {
+      "name": "charmbracelet/bubbletea",
+      "group": "go",
+      "sha": "919993bda91e21f29e28b646d98bfac722ff72c4"
+    },
+    {
+      "name": "junegunn/fzf",
+      "group": "go",
+      "sha": "9fe00e0d787d792deabfc246bb9b8a6aa94f8c04"
+    },
+    {
+      "name": "BurntSushi/ripgrep",
+      "group": "rust",
+      "sha": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f"
+    },
+    {
+      "name": "clap-rs/clap",
+      "group": "rust",
+      "sha": "275db34ea9ac56b0f07bba784ab77a535bb492cc"
+    },
+    {
+      "name": "serde-rs/serde",
+      "group": "rust",
+      "sha": "0233d417233589e5429d6235cacdb93d738d543a"
+    },
+    {
+      "name": "tokio-rs/axum",
+      "group": "rust",
+      "sha": "8e3a1e68a935692cb951d45da7b32f66b034e93f"
+    },
+    {
+      "name": "rust-lang/log",
+      "group": "rust",
+      "sha": "38d4dd42bac93ebca745e1d5e935205275ae8861"
+    },
+    {
+      "name": "sharkdp/bat",
+      "group": "rust",
+      "sha": "696d60bf7920ee35a99b5dff685abbbbcfa24e86"
+    },
+    {
+      "name": "sharkdp/fd",
+      "group": "rust",
+      "sha": "d5e53849ce96ee1dd8a9a8daa50942bc820d7811"
+    },
+    {
+      "name": "dtolnay/anyhow",
+      "group": "rust",
+      "sha": "d31ea48146d747359f550c4df79914b9c75aeefe"
+    },
+    {
+      "name": "hyperium/http",
+      "group": "rust",
+      "sha": "e8e7ef18e368a8a3a1f89a29a43aa0a3f181845d"
+    },
+    {
+      "name": "google/gson",
+      "group": "jvm",
+      "sha": "b222bd63834fe33649c621ecf25b8b1d1f9b0640"
+    },
+    {
+      "name": "square/okhttp",
+      "group": "jvm",
+      "sha": "86886b5856552ad9f2a1276521b39ca8d767da8a"
+    },
+    {
+      "name": "square/retrofit",
+      "group": "jvm",
+      "sha": "4ae48f58fbb8656860615ba6aaeb1ef2fde6f017"
+    },
+    {
+      "name": "FasterXML/jackson-core",
+      "group": "jvm",
+      "sha": "6dcd7a823c6bb9405f26b7aeae6f84ea48ef6d66"
+    },
+    {
+      "name": "madler/zlib",
+      "group": "c_cpp",
+      "sha": "3a4e51569cbdf19726935cd308e69d395d051935"
+    },
+    {
+      "name": "fmtlib/fmt",
+      "group": "c_cpp",
+      "sha": "0da31ba0160b5fc08a0bccb850a33e2542f4b46e"
+    },
+    {
+      "name": "jqlang/jq",
+      "group": "c_cpp",
+      "sha": "0ae0618cff9e563f53e8f8da7e8a0faddd82e2bf"
+    },
+    {
+      "name": "libuv/libuv",
+      "group": "c_cpp",
+      "sha": "65b121ac23ee56a8f1813d2332275895d19c311f"
+    },
+    {
+      "name": "DaveGamble/cJSON",
+      "group": "c_cpp",
+      "sha": "6d9f2443ab071f86e5d9b43025a40929ec41c46c"
+    },
+    {
+      "name": "JamesNK/Newtonsoft.Json",
+      "group": "dotnet",
+      "sha": "52fa3aef1f2cadcd3a3f874251eddc98d3efbbaa"
+    },
+    {
+      "name": "serilog/serilog",
+      "group": "dotnet",
+      "sha": "09cc8b7a086d53e0bf71dadabdea8c4fddcd3b67"
+    },
+    {
+      "name": "App-vNext/Polly",
+      "group": "dotnet",
+      "sha": "c1ef2cfe03998ea6f62747e02d60b1337f2046aa"
+    },
+    {
+      "name": "AutoMapper/AutoMapper",
+      "group": "dotnet",
+      "sha": "6fb123e235695267d63355a5871773c206db200b"
+    },
+    {
+      "name": "rails/thor",
+      "group": "ruby_php",
+      "sha": "7028654e3a3a86f8f6833b8198fd893d2545e81d"
+    },
+    {
+      "name": "sinatra/sinatra",
+      "group": "ruby_php",
+      "sha": "2e3f79139154b8bfdaad7ad516f35dcb0e70446a"
+    },
+    {
+      "name": "heartcombo/devise",
+      "group": "ruby_php",
+      "sha": "05811fb8366edd08874111d0f6fb44543e1c91ef"
+    },
+    {
+      "name": "guzzle/guzzle",
+      "group": "ruby_php",
+      "sha": "d86665b8a65bcc39f59d92dc075a0b95cfb8e367"
+    },
+    {
+      "name": "symfony/console",
+      "group": "ruby_php",
+      "sha": "47783db7f9aec2409459147eca4a47758dc94691"
+    },
+    {
+      "name": "composer/composer",
+      "group": "ruby_php",
+      "sha": "85321667f66ea468c943928cc05b5c7851c437d2"
+    },
+    {
+      "name": "nvm-sh/nvm",
+      "group": "shell_ci_docs",
+      "sha": "2c3c81460220c3164d991cfcd68f130dc85e25e2"
+    },
+    {
+      "name": "actions/checkout",
+      "group": "shell_ci_docs",
+      "sha": "f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a"
+    },
+    {
+      "name": "actions/setup-python",
+      "group": "shell_ci_docs",
+      "sha": "bb5e5575e12eb054fcabfc659449102a2e4d0c9d"
+    },
+    {
+      "name": "mkdocs/mkdocs",
+      "group": "shell_ci_docs",
+      "sha": "2862536793b3c67d9d83c33e0dd6d50a791928f8"
+    },
+    {
+      "name": "github/gitignore",
+      "group": "shell_ci_docs",
+      "sha": "2dd7806f98e9d52e8568c52afe126c0721f38dcf"
+    },
+    {
+      "name": "jekyll/jekyll",
+      "group": "shell_ci_docs",
+      "sha": "97c3bdc822df9d5bea4c269b29a28de5a5e29d70"
+    },
+    {
+      "name": "openai/openai-python",
+      "group": "llm_agents",
+      "sha": "249599d8c6a48288735a5815cbabbd52c03f13de"
+    },
+    {
+      "name": "anthropics/anthropic-sdk-python",
+      "group": "llm_agents",
+      "sha": "aa42e66e3bee28e1786f4dc652973fd5d3689765"
+    },
+    {
+      "name": "simonw/llm",
+      "group": "llm_agents",
+      "sha": "40248e1580da7f273ccc1b0bcf16b7802bdc29fb"
+    },
+    {
+      "name": "openai/codex",
+      "group": "llm_agents",
+      "sha": "4c7187ed9a402e1fa20b8833552154d6c04d877c"
+    },
+    {
+      "name": "modelcontextprotocol/servers",
+      "group": "llm_agents",
+      "sha": "172e0d52ae4add9ce7bbade3bfa842fce34157ce"
+    },
+    {
+      "name": "pydantic/pydantic-ai",
+      "group": "llm_agents",
+      "sha": "cf91345c84a7e9b6baf5d9d10f975508f83e5de8"
+    },
+    {
+      "name": "astral-sh/uv",
+      "group": "llm_agents",
+      "sha": "1650d94aaf4f12866cf3e2e70c6ea411bfb20324"
+    },
+    {
+      "name": "astral-sh/ruff",
+      "group": "llm_agents",
+      "sha": "56fa04b14a2e392f63f1e1fc52f45020d5b13ac9"
+    },
+    {
+      "name": "PatrickJS/awesome-cursorrules",
+      "group": "llm_agents",
+      "sha": "b044f956f021b6e8877f16781bcfc466a6a120e9"
+    }
+  ]
+}
