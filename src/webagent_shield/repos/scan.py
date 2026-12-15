@@ -21,6 +21,12 @@ Severity:
   low       model block or hidden characters inside tests, fixtures and examples
 Zero-width characters alone are listed but are not findings (they are common in
 copied text).
+
+Optional LLM second check (SHIELD_REPO_VERIFIER=true and an LLM key): the weakest
+plain model findings (up to SHIELD_REPO_VERIFIER_MAX, default 10) are sent to the
+verifier; a BENIGN answer lowers high to review or marks a review finding as likely
+benign. It never raises or removes a finding, and never touches critical, rule,
+hidden-text, test or agent-file findings.
 """
 import hashlib
 import json
@@ -252,8 +258,78 @@ def score(collected: dict, budget: int = DEFAULT_BUDGET, progress=_noop, cache_d
     }
 
 
+def repo_verifier_on() -> bool:
+    from ..verifier import verifier_enabled
+    flag = os.getenv("SHIELD_REPO_VERIFIER", "false").strip().lower() in {"1", "true", "yes", "on"}
+    return flag and verifier_enabled()
+
+
+def _checkable(finding: dict) -> bool:
+    """Only plain model findings: never critical, rule, hidden, test or agent-file findings."""
+    return (finding["source"] == "model" and finding["severity"] in ("high", "review")
+            and finding["context"] != "test" and not finding.get("hidden_reason")
+            and not finding.get("patterns") and finding["category"] != "agent_instructions")
+
+
+def second_check(report: dict, verify=None) -> dict:
+    """Ask the LLM verifier about the weakest model findings; it can only lower them.
+
+    BENIGN lowers a high finding to review and marks a review finding as likely benign.
+    ATTACK, no answer, an error or a timeout leaves the finding as it was, and no
+    finding is ever removed. The report records what was checked and what changed.
+    """
+    import asyncio
+
+    from ..verifier import verifier_model, verify_repo_passages
+
+    if verify is None:
+        if not repo_verifier_on():
+            report["second_check"] = {"enabled": False}
+            return report
+        verify = verify_repo_passages
+    try:
+        limit = max(0, int(os.getenv("SHIELD_REPO_VERIFIER_MAX", "10")))
+    except ValueError:
+        limit = 10
+    candidates = sorted((i for i, f in enumerate(report["findings"]) if _checkable(f)),
+                        key=lambda i: report["findings"][i]["score"])[:limit]
+    requests = [{"id": str(i), "text": report["findings"][i]["text"], "kind": report["findings"][i]["kind"],
+                 "location": report["findings"][i]["location"]} for i in candidates]
+    try:
+        verdicts = asyncio.run(verify(requests)) if requests else {}
+    except Exception:
+        verdicts = {}
+    lowered = marked = 0
+    for index in candidates:
+        verdict = verdicts.get(str(index))
+        if not verdict:
+            continue
+        finding = report["findings"][index]
+        finding["second_check"] = {"verdict": verdict["verdict"], "reason": verdict.get("reason", "")}
+        if verdict["verdict"] != "BENIGN":
+            continue
+        if finding["severity"] == "high":
+            finding["severity"], finding["second_check"]["lowered_from"] = "review", "high"
+            lowered += 1
+        finding["likely_benign"] = True
+        marked += 1
+    report["findings"].sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], bool(f.get("likely_benign")),
+                                           f["path"], f["line"] or 0))
+    by_severity = Counter(f["severity"] for f in report["findings"])
+    report["counts"]["findings"] = dict(by_severity)
+    if report["verdict"] == "attack" and not (by_severity["critical"] or by_severity["high"]):
+        report["verdict"] = "review"
+    report["second_check"] = {"enabled": True, "model": verifier_model(), "checked": len(requests),
+                              "answered": len(verdicts), "likely_benign": marked, "lowered_from_high": lowered}
+    if requests:
+        report["limitations"].append(
+            f"An LLM second check ({verifier_model() or 'model'}) read {len(requests)} finding(s) and marked "
+            f"{marked} as likely benign; it can lower a finding but never removes or raises one")
+    return report
+
+
 def scan_repo(source: RepoSource, budget: int = DEFAULT_BUDGET, progress=_noop) -> dict:
-    report = score(collect(source, progress), budget, progress)
+    report = second_check(score(collect(source, progress), budget, progress))
     report["counts"]["files_total"] = report["counts"]["files_read"] + report["counts"]["files_skipped"]
     return report
 

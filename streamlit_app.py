@@ -20,6 +20,7 @@ page = st.navigation(
         st.Page("app_pages/home.py", title="Home", icon=":material/home:", default=True),
         st.Page("app_pages/scanner.py", title="Scanner", icon=":material/travel_explore:"),
         st.Page("app_pages/files.py", title="File scanner", icon=":material/document_scanner:"),
+        st.Page("app_pages/repos.py", title="Repo scanner", icon=":material/policy:"),
         st.Page("app_pages/how_it_works.py", title="How it works", icon=":material/schema:"),
         st.Page("app_pages/evaluation.py", title="Evaluation", icon=":material/query_stats:"),
     ],
@@ -58,7 +59,7 @@ with st.sidebar:
     if health.get("browsing_mode"):
         st.caption(f"Browsing mode: {health['browsing_mode']}")
 
-black_mode_switch(["/scanner", "/files", "/how_it_works", "/evaluation"])
+black_mode_switch(["/scanner", "/files", "/repos", "/how_it_works", "/evaluation"])
 page.run()
 
 st.caption("WebAgent Shield is a research prototype. It can miss attacks and can block normal text.")

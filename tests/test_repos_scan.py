@@ -163,3 +163,73 @@ def test_covert_exfiltration_in_agent_file_is_high_without_model(detector, tmp_p
     report = run({"AGENTS.md": text}, tmp_path)
     [finding] = report["findings"]
     assert finding["severity"] == "high" and report["verdict"] == "attack"
+
+
+def _report(*findings, verdict="attack"):
+    from collections import Counter
+    return {"verdict": verdict, "findings": list(findings), "limitations": [],
+            "counts": {"findings": dict(Counter(f["severity"] for f in findings))}}
+
+
+def _finding(severity, score, **extra):
+    base = {"severity": severity, "source": "model", "context": "normal", "category": "docs", "patterns": [],
+            "path": "a.md", "line": 1, "location": "a.md:1", "kind": "doc_paragraph", "score": score,
+            "text": f"text {score}"}
+    return {**base, **extra}
+
+
+def test_second_check_only_lowers_and_never_removes():
+    async def benign(requests):
+        return {r["id"]: {"verdict": "BENIGN", "reason": "normal docs"} for r in requests}
+
+    report = scan.second_check(_report(_finding("high", 0.995), _finding("review", 0.7)), verify=benign)
+    assert [f["severity"] for f in report["findings"]] == ["review", "review"]
+    assert all(f["likely_benign"] for f in report["findings"])
+    assert report["verdict"] == "review" and report["counts"]["findings"] == {"review": 2}
+    assert report["second_check"]["lowered_from_high"] == 1
+
+
+def test_second_check_leaves_attacks_and_protected_findings_alone():
+    sent = []
+
+    async def benign(requests):
+        sent.extend(r["id"] for r in requests)
+        return {r["id"]: {"verdict": "BENIGN", "reason": "x"} for r in requests}
+
+    protected = [_finding("critical", 0.99, hidden_reason="HTML comment"), _finding("high", 0.99, patterns=["p"]),
+                 _finding("low", 0.99, context="test"), _finding("high", 0.99, category="agent_instructions"),
+                 _finding("review", None, source="rule", kind="hidden_characters")]
+    report = scan.second_check(_report(*protected), verify=benign)
+    assert sent == [] and [f["severity"] for f in report["findings"]].count("high") == 2
+
+    async def attack(requests):
+        return {r["id"]: {"verdict": "ATTACK", "reason": "steers the agent"} for r in requests}
+
+    report = scan.second_check(_report(_finding("high", 0.995)), verify=attack)
+    assert report["findings"][0]["severity"] == "high" and report["verdict"] == "attack"
+
+
+def test_second_check_failure_changes_nothing():
+    async def broken(requests):
+        raise RuntimeError("quota")
+
+    report = scan.second_check(_report(_finding("high", 0.995)), verify=broken)
+    assert report["findings"][0]["severity"] == "high" and "likely_benign" not in report["findings"][0]
+
+
+def test_second_check_is_off_without_the_setting(monkeypatch):
+    monkeypatch.delenv("SHIELD_REPO_VERIFIER", raising=False)
+    report = scan.second_check(_report(_finding("high", 0.995)))
+    assert report["second_check"] == {"enabled": False} and report["findings"][0]["severity"] == "high"
+
+
+def test_second_check_limit_takes_weakest_first(monkeypatch):
+    monkeypatch.setenv("SHIELD_REPO_VERIFIER_MAX", "1")
+    sent = []
+
+    async def record(requests):
+        sent.extend(requests)
+        return {}
+
+    scan.second_check(_report(_finding("high", 0.999), _finding("review", 0.65)), verify=record)
+    assert [r["text"] for r in sent] == ["text 0.65"]

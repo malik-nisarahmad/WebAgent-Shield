@@ -51,6 +51,34 @@ class ShieldClient:
         except (httpx.HTTPError, ValueError) as error:
             raise ShieldAPIError(f"Shield API request failed: {type(error).__name__}") from error
 
+    def scan_repo(self, url: str, budget: int = 2000) -> dict:
+        """Queue a GitHub repository scan; returns the job (id and status). A bad address raises its reason."""
+        try:
+            with httpx.Client(timeout=205, trust_env=False) as client:
+                response = client.post(self.base_url + "/v1/repo-scans", json={"url": url, "budget": budget})
+        except httpx.HTTPError as error:
+            raise ShieldAPIError(f"Shield API request failed: {type(error).__name__}") from error
+        if response.status_code == 422:
+            try:
+                detail = response.json().get("detail")
+            except ValueError:
+                detail = None
+            raise ShieldAPIError(detail if isinstance(detail, str) else "Enter an https://github.com/owner/repo "
+                                 "address and a budget between 100 and 5,000")
+        try:
+            response.raise_for_status()
+            return response.json()
+        except (httpx.HTTPError, ValueError) as error:
+            raise ShieldAPIError(f"Shield API request failed: {type(error).__name__}") from error
+
+    def get_repo_scan(self, scan_id: str) -> dict:
+        from uuid import UUID
+        try:
+            safe_id = str(UUID(scan_id))
+        except (ValueError, TypeError) as error:
+            raise ShieldAPIError("Invalid scan ID") from error
+        return self._request("GET", f"/v1/repo-scans/{safe_id}")
+
     def get_run(self, run_id: str) -> dict:
         from uuid import UUID
         try:

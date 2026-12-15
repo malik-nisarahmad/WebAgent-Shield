@@ -11,6 +11,8 @@ from .agent import load_run, run_agent
 from .detector import status as detector_status
 from .files import MAX_FILE_BYTES, FileError, scan_file
 from .handling import secondary_model_path
+from .repos.jobs import MAX_BUDGET, MIN_BUDGET, RepoJobs
+from .repos.source import RepoError
 from .verifier import verifier_enabled
 
 load_dotenv()
@@ -101,3 +103,44 @@ async def create_file_scan(file: UploadFile = File(...)):
         return await asyncio.to_thread(scan_file, file.filename or "upload", data)
     except FileError as error:
         raise HTTPException(422, str(error)) from error
+
+
+class RepoScan(BaseModel):
+    url: str = Field(min_length=1, max_length=300)
+    budget: int = Field(default=2000, ge=MIN_BUDGET, le=MAX_BUDGET)
+
+
+_repo_jobs: RepoJobs | None = None
+
+
+def repo_jobs() -> RepoJobs:
+    global _repo_jobs
+    if _repo_jobs is None:
+        _repo_jobs = RepoJobs()
+    return _repo_jobs
+
+
+@app.post("/v1/repo-scans")
+async def create_repo_scan(request: RepoScan):
+    """Queue a scan of a public GitHub repository (or a private one the server's GITHUB_TOKEN can read)."""
+    task = getattr(app.state, "detector_ready", None)
+    if task is not None:
+        await asyncio.wait([task])
+    try:
+        job = repo_jobs().submit(request.url, request.budget)
+    except RepoError as error:
+        raise HTTPException(422, str(error)) from error
+    return {key: job[key] for key in ("id", "target", "budget", "status")}
+
+
+@app.get("/v1/repo-scans/{scan_id}")
+def get_repo_scan(scan_id: str):
+    from uuid import UUID
+    try:
+        scan_id = str(UUID(scan_id))
+    except ValueError as error:
+        raise HTTPException(404, "Scan not found") from error
+    job = repo_jobs().get(scan_id)
+    if job is None:
+        raise HTTPException(404, "Scan not found")
+    return job
